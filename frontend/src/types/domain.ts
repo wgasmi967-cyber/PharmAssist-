@@ -1,0 +1,13 @@
+export type Identity = { username: string; role: 'manager' | 'employee'; employee: string | null };
+export type Employee = { id: number; nom: string; role: string; qualifie: boolean; heures_semaine: number; jours_conge_restants: number; disponibilites: string[] };
+export type Planning = Record<string, { matin: string[]; apres_midi: string[] }>;
+export type Absence = { employe: string; date: string; type: string; statut: string; remplacant: string | null; motif_refus?: string };
+export type Outcome = { succes?: boolean; message?: string; erreur?: string; planning?: Planning };
+export type Dashboard = { pharmacy: { nom: string; ville: string; horaires: string }; metrics: Record<string, number>; employees: number; pde: number; compliance_score: number; staffing: { jour: string; matin: number; apres_midi: number }[] };
+export type Violation = { code: string; message: string; niveau: string; type: string; details: Record<string, unknown> };
+export type Compliance = { rapport: { score_conformite: number; total_verifications: number; conformes: number; violations_critiques: number; violations_mineures: number; date_analyse: string }; violations_critiques: Violation[]; violations_mineures: Violation[]; points_conformes: Violation[] };
+export type Portal = { employe: string; role: string; shifts_semaine: { jour: string; shift: string }[]; total_shifts: number; solde_conges: number; mes_absences: Absence[] };
+export type Notification = { id: number; message: string; type: string; timestamp: string; lu: boolean };
+export type Action = { timestamp: string; action: string; details: Record<string, unknown> };
+export type ChatMessage = { role: 'user' | 'assistant'; content: string };
+export type ToolAction = { outil: string; resultat: Outcome };
