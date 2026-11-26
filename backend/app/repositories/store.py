@@ -117,6 +117,8 @@ class StoreRepository(StoreHelpers):
         from app.db.seed import default_store
         store = default_store()
         self.save_store(store)
+        from app.services.audit import record
+        record(self.db, "application_reset", {"success": True})
         return store
 
     def rules(self):

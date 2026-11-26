@@ -29,5 +29,5 @@ export function Leave() {
   const team = useQuery({ queryKey: ['employees'], queryFn: () => api<Employee[]>('/employees') });
   const leave = useQuery({ queryKey: ['absences'], queryFn: () => api<{ absences: Absence[] }>('/absences') });
   if (!team.data || !leave.data) return <LoadState pending={team.isPending || leave.isPending} error={team.error || leave.error} />;
-  return <><h1>Gestion des employés</h1><div className="grid-two"><Card title="Équipe actuelle"><EmployeeList employees={team.data} /><p className="note">Soldes de référence du prototype.</p></Card><Card title="Nouvelle demande d’absence"><LeaveForm employees={team.data} /></Card></div><Card title="Absences en attente"><AbsenceList manager absences={leave.data.absences.filter(a => a.statut === 'En attente')} /></Card></>;
+  return <><h1>Gestion des employés</h1><Card title="Équipe actuelle"><EmployeeList employees={team.data} /><p className="note">Soldes de référence du prototype.</p></Card><Card title="Absences en attente"><AbsenceList manager absences={leave.data.absences.filter(a => a.statut === 'En attente')} /></Card></>;
 }

@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { api } from '../../services/api';
 import { useAction } from '../../hooks/useAction';
 import type { ChatMessage, Identity, ToolAction } from '../../types/domain';
-import { Card, Feedback, LoadState } from '../../components/ui';
+import { Feedback, LoadState } from '../../components/ui';
 
 const managerQuestions = [
   ['Remplacement urgent', 'Marie est absente demain matin, qui peut la remplacer ?'],
@@ -22,15 +24,97 @@ const employeeQuestions = [
   ['Mes droits', 'Combien de jours de congés me restent-il ?'],
 ];
 
-export function Chat({ user }: { user: Identity }) {
+export function Chat({ user, embedded = false }: { user: Identity; embedded?: boolean }) {
   const cache = useQueryClient();
   const [message, setMessage] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const logRef = useRef<HTMLDivElement>(null);
   const status = useQuery({ queryKey: ['chat-status'], queryFn: () => api<{ configured: boolean; model: string }>('/chat/status') });
   const history = useQuery({ queryKey: ['chat-history'], queryFn: () => api<ChatMessage[]>('/chat/history') });
   const action = useAction();
   const send = useMutation({ mutationFn: (value: string) => api<{ response: string; actions: ToolAction[] }>('/chat', 'POST', { message: value }), onSuccess: () => { setMessage(''); return cache.invalidateQueries(); } });
   const busy = send.isPending || action.isPending;
   const unavailable = !status.data?.configured;
-  return <><h1>{user.role === 'manager' ? 'Agent IA' : 'Mon assistant RH'}</h1><p className="note">{status.data?.configured ? `Hugging Face · ${status.data.model}` : 'Agent inactif. Configuration du fournisseur nécessaire.'}</p><LoadState pending={status.isPending} error={status.error} /><div className="grid-two"><Card title="Conversation"><LoadState pending={history.isPending} error={history.error} /><div className="chat-log" role="log" aria-live="polite">{history.data?.length === 0 && <p>Posez une question ou utilisez les suggestions.</p>}{history.data?.map((m, i) => <article key={i} className={`message ${m.role}`}><strong>{m.role === 'user' ? user.employee || 'Manager' : 'PharmAssist'}</strong><p>{m.content}</p></article>)}</div>{send.data?.actions.map((a, i) => <p key={i} className={a.resultat.succes === false || a.resultat.erreur ? 'error' : 'success'}>{a.outil.replaceAll('_', ' ')} : {a.resultat.message || a.resultat.erreur || 'Résultat consulté'}</p>)}<form onSubmit={e => { e.preventDefault(); if (message.trim()) send.mutate(message); }}><label>Message<textarea maxLength={8000} value={message} onChange={e => setMessage(e.target.value)} placeholder="Votre demande…" /></label><button className="primary" disabled={busy || unavailable || !message.trim()}>Envoyer</button></form><Feedback error={send.error || action.error} pending={busy} /><button disabled={busy} onClick={() => { send.reset(); action.mutate({ path: '/chat/history', method: 'DELETE' }); }}>Effacer conversation</button></Card><Card title="Questions rapides"><div className="suggestions">{(user.role === 'manager' ? managerQuestions : employeeQuestions).map(([title, question]) => <button key={title} disabled={busy || unavailable} onClick={() => send.mutate(question)}>{title}</button>)}</div>{user.role === 'manager' && <div className="reset"><button disabled={busy} onClick={() => setConfirmReset(true)}>Réinitialiser les données</button>{confirmReset && <div role="alert"><p>Cette action remplace le planning, les absences, les soldes, les notifications et l’historique par les données initiales du prototype.</p><div className="actions"><button disabled={busy} onClick={() => action.mutate({ path: '/reset' }, { onSuccess: () => setConfirmReset(false) })}>Confirmer la réinitialisation</button><button onClick={() => setConfirmReset(false)}>Annuler</button></div></div>}</div>}</Card></div></>;
+
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [history.data, send.isPending]);
+
+  const submitMessage = () => {
+    const value = message.trim();
+    if (value && !busy && !unavailable) send.mutate(value);
+  };
+
+  const questions = user.role === 'manager' ? managerQuestions : employeeQuestions;
+
+  return <section className={embedded ? 'embedded-chat' : 'chat-page'}>
+    <header className="chat-heading">
+      <div>
+        {embedded ? <h2 className="section-title">Mon Assistant RH</h2> : <h1>{user.role === 'manager' ? 'Agent IA' : 'Mon assistant RH'}</h1>}
+        <p className="chat-status">{status.data?.configured ? `Modèle : ${status.data.model}` : 'Agent inactif. Configuration du fournisseur nécessaire.'}</p>
+      </div>
+      <div className="chat-heading-actions">
+        <button disabled={busy || !history.data?.length} onClick={() => { send.reset(); action.mutate({ path: '/chat/history', method: 'DELETE' }); }}>Effacer la conversation</button>
+        {user.role === 'manager' && <details className="chat-admin">
+          <summary>Administration</summary>
+          <button disabled={busy} onClick={() => setConfirmReset(true)}>Réinitialiser les données</button>
+        </details>}
+      </div>
+    </header>
+    <LoadState pending={status.isPending} error={status.error} />
+    <div className="chat-workspace">
+      <LoadState pending={history.isPending} error={history.error} />
+      <div ref={logRef} className="chat-log" role="log" aria-live="polite" aria-relevant="additions text">
+        {history.data?.length === 0 && <div className="chat-welcome">
+          <h2>Comment puis-je vous aider ?</h2>
+          <p>Posez votre question ou choisissez un exemple pour commencer.</p>
+          <div className="chat-suggestions">
+            {questions.map(([title, question]) => <button key={title} disabled={busy || unavailable} onClick={() => send.mutate(question)}>{title}</button>)}
+          </div>
+        </div>}
+        {history.data?.map((item, index) => <article key={`${index}-${item.role}`} className={`chat-message ${item.role}`}>
+          {item.role === 'user'
+            ? <p className="user-bubble">{item.content}</p>
+            : <div className="assistant-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]}>{item.content}</ReactMarkdown></div>}
+        </article>)}
+        {send.data?.actions.length ? <details className="chat-actions">
+          <summary>Actions effectuées ({send.data.actions.length})</summary>
+          {send.data.actions.map((result, index) => <p key={`${result.outil}-${index}`} className={result.resultat.succes === false || result.resultat.erreur ? 'error' : 'success'}>
+            <strong>{result.outil.replaceAll('_', ' ')}</strong> : {result.resultat.message || result.resultat.erreur || 'Résultat consulté'}
+          </p>)}
+        </details> : null}
+      </div>
+      {confirmReset && <div className="chat-reset-confirm" role="alert">
+        <p>Cette action remplace le planning, les absences, les soldes, les notifications et l’historique par les données initiales du prototype.</p>
+        <div className="actions">
+          <button disabled={busy} onClick={() => action.mutate({ path: '/reset' }, { onSuccess: () => setConfirmReset(false) })}>Confirmer la réinitialisation</button>
+          <button disabled={busy} onClick={() => setConfirmReset(false)}>Annuler</button>
+        </div>
+      </div>}
+      <Feedback error={send.error || action.error} pending={busy} />
+      <form className="chat-composer" onSubmit={event => { event.preventDefault(); submitMessage(); }}>
+        <label className="visually-hidden" htmlFor="chat-message">Votre message</label>
+        <textarea
+          id="chat-message"
+          rows={1}
+          maxLength={8000}
+          value={message}
+          onChange={event => setMessage(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              submitMessage();
+            }
+          }}
+          placeholder="Écrivez votre message…"
+          aria-describedby="chat-keyboard-hint"
+          disabled={busy || unavailable}
+        />
+        <button className="primary chat-send" type="submit" disabled={busy || unavailable || !message.trim()} aria-label="Envoyer le message">
+          Envoyer
+        </button>
+      </form>
+      <small id="chat-keyboard-hint" className="chat-keyboard-hint">Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne</small>
+    </div>
+  </section>;
 }

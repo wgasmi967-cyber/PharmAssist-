@@ -1,3 +1,6 @@
+import logging
+import traceback
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from app.core.auth import authenticate
@@ -6,15 +9,24 @@ from app.db.session import get_db
 from app.models.entities import LoginSession
 from app.api.dependencies import dispatcher
 from app.schemas.requests import ChatRequest, ChatResponse
-from app.agent.provider import HuggingFaceProvider
+from app.agent.provider import (
+    HuggingFaceProvider,
+    OpenRouterProvider,
+    configured_model,
+    provider_configuration_error,
+)
 from app.agent.agent import chat
 
 router = APIRouter(prefix="/chat", tags=["agent"])
+logger = logging.getLogger(__name__)
 
 
 @router.get("/status", dependencies=[Depends(authenticate)])
 def chat_status() -> dict:
-    return {"configured": bool(settings.hf_token), "model": settings.hf_model}
+    return {
+        "configured": provider_configuration_error() is None,
+        "model": configured_model(),
+    }
 
 
 @router.get("/history")
@@ -31,13 +43,33 @@ def clear_chat(request: Request, user=Depends(authenticate), db=Depends(get_db, 
 
 @router.post("", response_model=ChatResponse)
 def send_chat(body: ChatRequest, request: Request, d=Depends(dispatcher)):
+    d.repository.db.info["actor"]["source"] = "agent"
     session = d.repository.db.scalar(select(LoginSession).where(
         LoginSession.token_hash == request.state.login_session.token_hash).with_for_update().execution_options(populate_existing=True))
-    if not settings.hf_token:
-        raise HTTPException(503, "Agent inactif : HF_TOKEN non configuré")
+    configuration_error = provider_configuration_error()
+    if configuration_error:
+        raise HTTPException(503, f"Agent inactif : {configuration_error}")
     try:
-        answer, actions, conversation = chat(HuggingFaceProvider(), d, session.conversation, body.message)
+        provider = OpenRouterProvider() if settings.llm_provider.strip().lower() == "openrouter" else HuggingFaceProvider()
+        answer, actions, conversation = chat(provider, d, session.conversation, body.message)
     except Exception as exc:
+        response = getattr(exc, "response", None)
+        upstream_status = getattr(exc, "status_code", None)
+        if not isinstance(upstream_status, int):
+            upstream_status = getattr(response, "status_code", None)
+        if not isinstance(upstream_status, int):
+            upstream_status = None
+        frames = "".join(traceback.format_tb(exc.__traceback__)).rstrip()
+        logger.error(
+            "Chat request failed (exception_type=%s, upstream_status=%s)\n%s",
+            type(exc).__name__,
+            upstream_status,
+            frames,
+        )
+        if upstream_status == 429:
+            raise HTTPException(503, "Fournisseur IA temporairement limité. Réessayez plus tard.") from exc
+        if upstream_status in {400, 402, 404, 422}:
+            raise HTTPException(502, "Modèle indisponible ou requête non prise en charge par le fournisseur IA.") from exc
         raise HTTPException(502, "Fournisseur IA indisponible. Aucune action enregistrée.") from exc
     session.conversation = conversation
     return {"response": answer, "actions": actions}

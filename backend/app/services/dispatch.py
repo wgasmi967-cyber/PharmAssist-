@@ -51,7 +51,17 @@ class Dispatcher:
             raise InvalidArguments("Arguments invalides") from exc
         if any(isinstance(v, str) and len(v) > 1000 for v in args.values()):
             raise InvalidArguments("Argument trop long")
-        return getattr(SERVICES[name](self.repository), "handle_" + name)(**args)
+        result = getattr(SERVICES[name](self.repository), "handle_" + name)(**args)
+        mutations = {"modify_planning", "generate_planning", "create_absence", "approve_absence",
+                     "reject_absence", "save_planning_as_reference", "apply_reference_planning"}
+        if name in mutations and not (name == "generate_planning" and not args["remplacer_existant"]):
+            from app.services.audit import record
+            record(self.repository.db, name, {
+                "arguments": {k: v for k, v in args.items() if k != "motif"},
+                "success": result.get("succes", False),
+                "result": {k: result[k] for k in ("erreur", "remplacant", "solde_apres_deduction", "equipe", "jours_couverts") if k in result},
+            })
+        return result
 
     def execute_json(self, name, args):
         try:

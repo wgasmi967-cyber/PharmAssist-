@@ -16,6 +16,8 @@ def create_user(db, username, password, role, employee_id=None):
     if db.scalar(select(User).where(User.username == username)):
         raise ValueError("Username already exists")
     db.add(User(username=username, password_hash=passwords.hash(password), role=role, employee_id=employee_id))
+    from app.services.audit import record
+    record(db, "user_created", {"username": username, "role": role, "employee_id": employee_id})
 
 
 if __name__ == "__main__":

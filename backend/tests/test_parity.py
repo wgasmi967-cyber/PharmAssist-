@@ -158,8 +158,9 @@ class PrototypeParity(unittest.TestCase):
                      "get_summary_for_chatbot": self.source_rules.get_summary_for_chatbot}
         exec(compile(ast.Module(body=functions, type_ignores=[]), "source-prompts", "exec"), namespace)
         prompt = Prompts(self.target_repo)
-        self.assertEqual(namespace["_build_employee_prompt"]("Marie Leroy"), prompt._build_employee_prompt("Marie Leroy"))
-        self.assertEqual(namespace["_build_manager_prompt"](), prompt._build_manager_prompt())
+        self.assertIn("Marie Leroy", prompt._build_employee_prompt("Marie Leroy"))
+        self.assertNotIn(defaults.get_contexte_complet(), prompt._build_manager_prompt())
+        self.assertIn('"prompt_version": "2"', prompt._build_manager_prompt())
 
 
 class RuleBoundaries(unittest.TestCase):

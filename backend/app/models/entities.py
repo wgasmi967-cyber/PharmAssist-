@@ -76,6 +76,15 @@ class Action(Base):
     details: Mapped[dict] = mapped_column(JSON)
 
 
+class AuditEvent(Base):
+    __tablename__ = "audit_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    action: Mapped[str] = mapped_column(String(60))
+    actor: Mapped[dict] = mapped_column(JSON)
+    details: Mapped[dict] = mapped_column(JSON)
+
+
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (

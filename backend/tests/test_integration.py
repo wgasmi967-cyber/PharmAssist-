@@ -60,6 +60,7 @@ def database(monkeypatch):
             create_user(db, "manager", "test-password-123", "manager")
             create_user(db, "marie", "test-password-123", "employee", 3)
         monkeypatch.setattr(settings, "cookie_secure", False)
+        monkeypatch.setattr(settings, "llm_provider", "huggingface")
         monkeypatch.setattr(settings, "hf_token", "")
         def override():
             with sessions.begin() as db:
@@ -94,6 +95,9 @@ def test_import_is_repeatable_and_roundtrips_exact_state(database):
 
 def test_dashboard_manager_read_endpoints_and_pdf(database):
     with client_for() as client:
+        identity = client.get("/api/auth/me")
+        assert identity.status_code == 200
+        assert identity.json() == {"username": "manager", "role": "manager", "employee": None}
         assert client.get("/api/health").json() == {"status": "ok"}
         dashboard = client.get("/api/dashboard").json()
         assert (dashboard["employees"], dashboard["pde"], dashboard["metrics"]["taux_couverture"]) == (6, 3, 94)
@@ -108,7 +112,17 @@ def test_dashboard_manager_read_endpoints_and_pdf(database):
 def test_employee_permissions_and_session_logout(database):
     anonymous = TestClient(app)
     assert anonymous.get("/api/dashboard").status_code == 401
+    assert anonymous.get("/api/auth/me").status_code == 401
+    bad_login = anonymous.post(
+        "/api/auth/login",
+        headers={"X-PharmAssist": "1"},
+        json={"username": "manager", "password": "incorrect-password"},
+    )
+    assert bad_login.status_code == 401
     with client_for("marie") as client:
+        identity = client.get("/api/auth/me")
+        assert identity.status_code == 200
+        assert identity.json() == {"username": "marie", "role": "employee", "employee": "Marie Leroy"}
         for path in ["dashboard", "employees", "planning", "history", "compliance", "alerts", "reports/planning.pdf"]:
             assert client.get("/api/" + path).status_code == 403
         portal = client.get("/api/portal").json()

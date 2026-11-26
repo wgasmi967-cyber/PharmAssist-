@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     allowed_origin: str = "http://localhost:5173"
     hf_token: str = ""
     hf_model: str = "meta-llama/Llama-3.3-70B-Instruct"
+    llm_provider: str = "huggingface"
+    llm_base_url: str = "https://openrouter.ai/api/v1"
+    llm_api_key: str = ""
+    llm_model: str = ""
 
     @property
     def sqlalchemy_url(self) -> URL:

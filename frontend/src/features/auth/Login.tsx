@@ -11,7 +11,7 @@ export function Login() {
   const cache = useQueryClient();
   const form = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema) });
   const login = useMutation({ mutationFn: (values: z.infer<typeof schema>) => api<Identity>('/auth/login', 'POST', values), onSuccess: user => { cache.setQueryData(['me'], user); } });
-  return <main className="login"><section className="card"><div className="brand">✚ PharmAssist</div><p>Votre espace de gestion RH</p><h1>Connexion</h1>
+  return <main className="login"><section className="card"><div className="brand">PharmAssist</div><p>Votre espace de gestion RH</p><h1>Connexion</h1>
     <form onSubmit={form.handleSubmit(values => login.mutate(values))}>
       <label>Identifiant<input autoComplete="username" {...form.register('username')} /></label>
       <label>Mot de passe<input type="password" autoComplete="current-password" {...form.register('password')} /></label>

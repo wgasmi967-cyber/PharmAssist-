@@ -9,12 +9,13 @@ requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.121,<1", "uvicorn[standard]>=0.34,<1", "pydantic-settings>=2.7,<3",
   "sqlalchemy>=2.0,<3", "psycopg[binary]>=3.2,<4", "alembic>=1.14,<2",
-  "pwdlib[argon2]>=0.2,<1", "huggingface-hub>=0.29,<2", "reportlab>=4.3,<5",
+  "pwdlib[argon2]>=0.2,<1", "huggingface-hub>=0.29,<2", "openai>=1.51,<3",
+  "reportlab>=4.3,<5",
   "jsonschema>=4.23,<5"
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "httpx>=0.28,<1", "ruff>=0.9,<1"]
+dev = ["pytest>=8,<10", "pytest-cov>=5,<7", "httpx>=0.28,<1", "ruff>=0.9,<1"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]

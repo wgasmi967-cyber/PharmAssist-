@@ -55,7 +55,7 @@ class AgentLoop(unittest.TestCase):
     def test_five_round_limit_forces_summary_without_tools(self):
         provider = Provider([response(tool_calls=[call()], finish_reason="tool_calls") for _ in range(5)] + [response("Résumé")])
         answer, actions, _ = chat(provider, Dispatcher(), [], "Mes shifts")
-        self.assertEqual(answer, "Résumé")
+        self.assertIn("incomplète", answer)
         self.assertEqual(len(actions), 5)
         self.assertEqual(len(provider.requests), 6)
         self.assertNotIn("tools", provider.requests[-1])
