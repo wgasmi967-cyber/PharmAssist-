@@ -9,7 +9,7 @@ An AI-assisted workforce management application for a pharmacy. It combines a Re
 - **QR attendance:** managers display a rotating, short-lived QR challenge. Authenticated employees record arrival and departure; managers review discrepancies, correct records with a reason and validate them. Actual attendance stays separate from planned shifts and payroll.
 - **Contextual assistant:** dashboard actions analyze planning, explain rule violations, find conflicts, suggest solutions and summarize absences. The assistant can consult authorized exchange and attendance data and create an explicitly requested exchange; clock-in and clock-out require the QR interface.
 
-## AI engineering
+## AI Agent  Workflow 
 
 The assistant uses versioned French prompts and a bounded tool-calling loop with Hugging Face or OpenRouter. Tool arguments pass schema validation and backend role checks before reaching the same services used by the UI. The authenticated account determines employee identity; prompts and model output cannot grant access. Scheduling and compliance decisions come from deterministic rules, not model-generated assertions. Business writes and their audit records share a database transaction.
 
