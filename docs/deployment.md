@@ -13,4 +13,4 @@ No hosting provider or deployment target was specified. Nothing was published.
 
 The whole-store transaction lock deliberately serializes requests. Model latency can delay other users. The source is a single-pharmacy prototype; no multi-tenant behavior, legal certification or high-throughput guarantees are implied. The PDF generator retains the source's dimensions and standard-font limitations.
 
-Run the supplied CI checks before release. They have been prepared but not executed in this workstation's missing-dependency environment.
+Run the supplied CI checks before release. Release 01 local test results are recorded in [validation evidence](validation.md); Docker startup and a physical phone-camera scan remain unverified on this workstation.

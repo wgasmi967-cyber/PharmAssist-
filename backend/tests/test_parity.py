@@ -160,7 +160,7 @@ class PrototypeParity(unittest.TestCase):
         prompt = Prompts(self.target_repo)
         self.assertIn("Marie Leroy", prompt._build_employee_prompt("Marie Leroy"))
         self.assertNotIn(defaults.get_contexte_complet(), prompt._build_manager_prompt())
-        self.assertIn('"prompt_version": "2"', prompt._build_manager_prompt())
+        self.assertIn('"prompt_version": "3"', prompt._build_manager_prompt())
 
 
 class RuleBoundaries(unittest.TestCase):

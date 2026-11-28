@@ -11,7 +11,7 @@ def repository(db=Depends(get_db, scope="function"), user=Depends(authenticate))
 
 
 def dispatcher(user=Depends(authenticate), repo=Depends(repository)):
-    return Dispatcher(repo, user.role, identity(user, repo.db)["employee"])
+    return Dispatcher(repo, user.role, identity(user, repo.db)["employee"], user.employee_id)
 
 
 def run(d, name, args=None):

@@ -1,4 +1,23 @@
-"""Original twelve JSON tool schemas from tools.py."""
+"""JSON schemas exposed to the agent."""
+from app.schemas.requests import CreateExchange, StrictModel
+
+
+def tool_schema(name, description, model=StrictModel):
+    return {"type": "function", "function": {
+        "name": name, "description": description, "parameters": model.model_json_schema(),
+    }}
+
+
+EXCHANGE_SCHEMAS = {
+    "list_shift_exchanges": tool_schema("list_shift_exchanges", "Consulte les échanges autorisés et leurs décisions."),
+    "get_shift_exchange_options": tool_schema("get_shift_exchange_options", "Liste les créneaux et collègues disponibles pour une demande d’échange."),
+    "create_shift_exchange": tool_schema("create_shift_exchange", "Demande un échange réciproque après demande explicite. Les clés sont YYYY-MM-DD/matin ou YYYY-MM-DD/apres_midi.", CreateExchange),
+}
+ATTENDANCE_SCHEMA = tool_schema(
+    "list_attendance", "Consulte la présence et les écarts autorisés. Les arrivées et départs se pointent par QR.",
+)
+
+
 TOOLS_SCHEMA = [
     {
         "type": "function",

@@ -1,6 +1,7 @@
 from datetime import date
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
+from typing import Annotated
 
 Day = Literal["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"]
 AbsenceType = Literal["Maladie", "Congé payé", "Congé sans solde", "Formation", "Autre"]
@@ -30,6 +31,41 @@ class ModifyPlanning(StrictModel):
 
 class GeneratePlanning(StrictModel):
     remplacer_existant: bool
+
+
+class CreateExchange(StrictModel):
+    recipient_id: int = Field(gt=0, strict=True)
+    offered: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}/(matin|apres_midi)$")
+    requested: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}/(matin|apres_midi)$")
+    reason: str = Field(default="", max_length=1000)
+
+
+class ExchangeDecision(StrictModel):
+    reason: str = Field(default="", max_length=1000)
+
+
+Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
+class AttendanceEvent(StrictModel):
+    token: str = Field(min_length=32, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    event: Literal["START", "FINISH"]
+    record_id: int | None = Field(default=None, gt=0, strict=True)
+
+
+class AttendanceReason(StrictModel):
+    reason: Reason
+
+
+class AttendanceCorrection(AttendanceReason):
+    clock_in_at: AwareDatetime
+    clock_out_at: AwareDatetime
+
+
+class AttendanceReport(AttendanceReason):
+    record_id: int | None = Field(default=None, gt=0, strict=True)
+    day: date | None = None
+    planned_shift: Literal["matin", "apres_midi"] | None = None
 
 
 class AbsenceKey(StrictModel):

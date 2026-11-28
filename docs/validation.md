@@ -1,6 +1,23 @@
 # Validation evidence
 
-Recorded 2026-11-24. User explicitly requested no project dependency installation; that constraint remains active.
+## Release 01 — 2026-11-28
+
+Verification used a disposable PostgreSQL database, not the development database.
+
+| Check | Result |
+|---|---|
+| Backend `pytest -q` with `TEST_DATABASE_URL` | 54 passed, including 31 subtests |
+| Frontend Vitest | 16 passed |
+| Frontend TypeScript, ESLint and production build | Passed |
+| Backend Ruff | Passed |
+| Alembic upgrade from `0002` to `0004`, downgrade, then re-upgrade | Passed; seeded planning survived |
+| Chrome workflow with FastAPI and PostgreSQL | Exchange request, acceptance and approval; QR URL, arrival, departure, validation and reopening passed |
+
+Backend tests cover exchange authorization, competing requests, revalidation and rollback, QR expiry and replay, employee isolation, correction history and daylight-saving elapsed time. The browser check opened the QR URL directly. A physical phone-camera scan, Docker startup and live provider calls for new assistant tools were not tested on this workstation. See [README test commands](../README.md#tests-and-checks) to repeat verification using a dedicated test database.
+
+## Initial migration record — 2026-11-24 (historical)
+
+The results below describe an earlier environment before dependencies were available. They are preserved as the migration handoff record; the Release 01 results above are current.
 
 | Check | Result |
 |---|---|

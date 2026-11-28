@@ -1,5 +1,5 @@
-from datetime import datetime
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from datetime import date, datetime
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -83,6 +83,61 @@ class AuditEvent(Base):
     action: Mapped[str] = mapped_column(String(60))
     actor: Mapped[dict] = mapped_column(JSON)
     details: Mapped[dict] = mapped_column(JSON)
+
+
+class ShiftExchange(Base):
+    __tablename__ = "shift_exchanges"
+    __table_args__ = (
+        CheckConstraint("requester_id <> recipient_id AND offered <> requested"),
+        CheckConstraint("status IN ('pending_acceptance', 'pending_approval', 'approved', 'rejected', "
+                        "'declined', 'cancelled', 'expired', 'invalidated')"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    requester_id: Mapped[int] = mapped_column(ForeignKey("employees.id"), index=True)
+    recipient_id: Mapped[int] = mapped_column(ForeignKey("employees.id"), index=True)
+    offered: Mapped[str] = mapped_column(String(24))
+    requested: Mapped[str] = mapped_column(String(24))
+    snapshots: Mapped[dict] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(20), index=True)
+    reason: Mapped[str] = mapped_column(Text)
+    decision_reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+class AttendanceChallenge(Base):
+    __tablename__ = "attendance_qr_challenges"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    pharmacy_id: Mapped[int] = mapped_column(ForeignKey("application_state.id"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class Attendance(Base):
+    __tablename__ = "attendance_records"
+    __table_args__ = (
+        UniqueConstraint("employee_id", "planned_shift"),
+        UniqueConstraint("employee_id", "start_challenge"),
+        UniqueConstraint("employee_id", "finish_challenge"),
+        CheckConstraint("clock_out_at IS NULL OR (clock_in_at IS NOT NULL AND clock_out_at > clock_in_at)"),
+        CheckConstraint("validated_at IS NULL OR clock_out_at IS NOT NULL"),
+        Index("uq_attendance_open", "employee_id", unique=True,
+              postgresql_where=text("clock_in_at IS NOT NULL AND clock_out_at IS NULL")),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"), index=True)
+    day: Mapped[date] = mapped_column(Date, index=True)
+    planned_shift: Mapped[str | None] = mapped_column(String(24))
+    planned_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    planned_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    clock_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    clock_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    start_challenge: Mapped[str | None] = mapped_column(String(64))
+    finish_challenge: Mapped[str | None] = mapped_column(String(64))
+    validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    validator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
 
 
 class User(Base):

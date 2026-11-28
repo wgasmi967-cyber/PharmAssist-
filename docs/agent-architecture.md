@@ -4,7 +4,7 @@ Flow: authenticated chat → composed role prompt → provider → tool schema v
 and authorization → HR service → transaction → response. Errors escaping the chat
 handler roll back all business changes and their audit records.
 
-Prompt version 2 shares behavioral policy between roles. Runtime context includes
+Prompt version 3 shares behavioral policy between roles. Runtime context includes
 role, employee, organization and UTC date. Operational data is fetched on demand.
 History retains at most twelve incoming messages, each capped at 8,000 characters.
 This is conversational context, never authoritative operational state.
@@ -24,6 +24,12 @@ Records commit with business changes, so rolled-back attempts are not durable au
 To extend tools, update schemas, dispatch map, backend authorization and services;
 add the operation to the audit mutation list if appropriate. Test failure and role
 boundaries. Keep prompts independent of full repository snapshots.
+
+Release 01 exposes exchange options and explicit request creation to employees.
+Employees can consult their own exchanges and attendance. Managers can consult
+pharmacy records. Exchange decisions, QR issuance, attendance events and review
+commands use the authenticated application screens. Exchange and attendance
+services write their own transactional audit events. QR tokens never enter chat.
 
 ## Remaining limitations
 

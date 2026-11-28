@@ -1,3 +1,7 @@
+from datetime import time
+from zoneinfo import ZoneInfo
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 
@@ -15,6 +19,17 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://openrouter.ai/api/v1"
     llm_api_key: str = ""
     llm_model: str = ""
+    pharmacy_timezone: str = "Europe/Paris"
+    weekday_morning: time = time(8)
+    weekday_afternoon: time = time(14)
+    saturday_morning: time = time(9)
+    saturday_afternoon: time = time(14)
+
+    @field_validator("pharmacy_timezone")
+    @classmethod
+    def valid_pharmacy_timezone(cls, value: str) -> str:
+        ZoneInfo(value)
+        return value
 
     @property
     def sqlalchemy_url(self) -> URL:

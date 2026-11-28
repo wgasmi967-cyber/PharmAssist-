@@ -14,14 +14,16 @@ import { Compliance } from '../features/compliance/Compliance';
 import { History } from '../features/history/History';
 import { Portal } from '../features/portal/Portal';
 import { Chat } from '../features/chat/Chat';
+import { Exchanges } from '../features/exchanges/Exchanges';
+import { Attendance } from '../features/attendance/Attendance';
 import type { Dashboard as DashboardData } from '../types/domain';
 
 const managerLinks = [
   ['/', 'Tableau de bord'], ['/chat', 'Agent IA'], ['/planning', 'Planning'],
   ['/team', 'Équipe'], ['/alerts', 'Alertes'], ['/compliance', 'Conformité'],
-  ['/history', 'Historique'], ['/employees', 'Employés'],
+  ['/history', 'Historique'], ['/employees', 'Employés'], ['/exchanges', 'Échanges'], ['/attendance', 'Présences'],
 ];
-const employeeLinks = [['/portal', 'Mon espace'], ['/chat', 'Mon assistant RH']];
+const employeeLinks = [['/portal', 'Mon espace'], ['/chat', 'Mon assistant RH'], ['/exchanges', 'Échanges'], ['/attendance', 'Pointages']];
 
 export function App() {
   const cache = useQueryClient();
@@ -32,6 +34,13 @@ export function App() {
   } });
   const user = session.data;
   const manager = user?.role === 'manager';
+  const exchanges = useQuery({
+    queryKey: ['exchanges'],
+    enabled: manager,
+    queryFn: () => api<{ exchanges: { status: string }[] }>('/exchanges'),
+    refetchInterval: 30000,
+  });
+  const pendingExchanges = exchanges.data?.exchanges?.filter(item => item.status === 'pending_approval').length ?? 0;
   const dashboard = useQuery({
     queryKey: ['dashboard'],
     enabled: manager,
@@ -103,7 +112,9 @@ export function App() {
         <Metric label="Alertes actives" value={dashboard.data.metrics.alertes_actives} tone="red" />
       </section>}
       <nav className="work-nav" aria-label="Navigation principale">
-        {links.map(([path, label]) => <NavLink end={path === '/'} to={path} key={path}>{label}</NavLink>)}
+        {links.map(([path, label]) => <NavLink end={path === '/'} to={path} key={path}>{label}
+          {manager && path === '/exchanges' && pendingExchanges > 0 && <span aria-live="polite"> · {pendingExchanges} à examiner</span>}
+        </NavLink>)}
       </nav>
       <Routes>
         {manager ? <>
@@ -116,6 +127,8 @@ export function App() {
           <Route path="/history" element={<History />} />
         </> : <Route path="/portal" element={<Portal user={user} />} />}
         <Route path="/chat" element={<Chat user={user} />} />
+        <Route path="/exchanges" element={<Exchanges manager={manager} />} />
+        <Route path="/attendance" element={<Attendance manager={manager} />} />
         <Route path="*" element={<Navigate replace to={manager ? '/' : '/portal'} />} />
       </Routes>
     </main>

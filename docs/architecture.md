@@ -39,6 +39,11 @@ The singleton `application_state` row locks store operations until commit. This 
 
 ## Persistence
 
+Release 01 reuses the shared application-state lock for exchanges and attendance.
+Exchanges reference dated occurrences of the published weekly slots and preserve
+the affected rosters and times as snapshots. Attendance records preserve planned
+times separately from actual timestamps. See [workforce management](workforce-management.md).
+
 Employee IDs and notification IDs remain unchanged. Absence identity is `(scope, employee_id, date)` with stable database IDs; source ordering is stored separately. Slots are keyed by scope/day/shift; assignments keep ordered labels and nullable employee IDs so the source's no-PDE marker survives. History IDs derive from source list positions. Multi-record leave, planning, notifications and history writes commit atomically.
 
 `baseline` slots/absences and employee baseline balances preserve the original static reports. `current` records hold imported JSON state; `reference` slots hold the recurring schedule. Static pharmacy metadata, metrics, alerts, availability arrays and action details retain their natural JSON shapes inside relational records. This is not a single JSON document database.

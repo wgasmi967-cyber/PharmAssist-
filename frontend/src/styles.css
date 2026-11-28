@@ -323,6 +323,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .compliance-check .actions .button { white-space: normal; text-align: left; }
 .dashboard-ai-actions { margin: .75rem 0 1rem; }
 .planning-focus { background: var(--soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.attendance-qr { margin-top: 1rem; }
+.attendance-qr img { display: block; max-width: 100%; height: auto; background: white; padding: .75rem; }
+.attendance-qr p { margin-top: .75rem; }
 .user-bubble { border: 1px solid color-mix(in srgb, var(--blue) 20%, var(--border)); background: color-mix(in srgb, var(--blue) 8%, var(--surface)); }
 .chat-composer textarea { background: transparent; }
 .chat-suggestions button:hover { border-color: var(--accent); }

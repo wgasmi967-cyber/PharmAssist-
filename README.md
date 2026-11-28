@@ -1,38 +1,57 @@
-# PharmAssist migration
+# PharmAssist
 
-React/TypeScript + FastAPI + PostgreSQL migration of `../Pharma_ai`. Source business rules, scheduling, twelve agent tools and PDF exports are preserved. Source directory is untouched. See [migration audit](docs/migration-audit.md) and [architecture](docs/architecture.md).
+An AI-assisted workforce management application for a pharmacy. It combines a React/TypeScript interface, a FastAPI backend, PostgreSQL, a deterministic scheduling rules engine and a tool-using French-language assistant.
 
-**Status:** application code and verification suites are present. Source parity and agent-loop tests pass. Full API/database/frontend runtime validation remains pending dependency installation; see [validation evidence](docs/validation.md). Project dependencies were not installed by the agent.
+## What it does
+
+- **Planning and compliance:** manage weekly shifts and absences, then inspect each business rule and its affected employees and shifts. Compliance is shown as rule results, not a single score.
+- **Shift exchanges:** employees request reciprocal swaps; the colleague accepts or declines; a manager decides. The backend checks the proposed swap and rechecks it before an atomic schedule update. Requests have expiration, cancellation, history and conflict protection.
+- **QR attendance:** managers display a rotating, short-lived QR challenge. Authenticated employees record arrival and departure; managers review discrepancies, correct records with a reason and validate them. Actual attendance stays separate from planned shifts and payroll.
+- **Contextual assistant:** dashboard actions analyze planning, explain rule violations, find conflicts, suggest solutions and summarize absences. The assistant can consult authorized exchange and attendance data and create an explicitly requested exchange; clock-in and clock-out require the QR interface.
+
+## AI engineering
+
+The assistant uses versioned French prompts and a bounded tool-calling loop with Hugging Face or OpenRouter. Tool arguments pass schema validation and backend role checks before reaching the same services used by the UI. The authenticated account determines employee identity; prompts and model output cannot grant access. Scheduling and compliance decisions come from deterministic rules, not model-generated assertions. Business writes and their audit records share a database transaction.
+
+This is a single-pharmacy prototype. It does not certify legal compliance, provide autonomous approval of exchanges, or classify attendance discrepancies as payable overtime. See the [agent architecture and limits](docs/agent-architecture.md), [application architecture](docs/architecture.md), and [Release 01 behavior](docs/workforce-management.md). The [migration audit](docs/migration-audit.md) records what was retained from the earlier prototype.
+
+Release 01 verification used disposable PostgreSQL: 54 backend tests, 16 frontend tests, type checking, linting, a production build and a Chrome workflow covering exchange approval and QR attendance. See the [validation record](docs/validation.md) and [test commands](#tests-and-checks).
 
 ## Manual setup (PowerShell)
 
-Requirements: Python 3.12+, Node 22+, PostgreSQL 17+ (or Docker Compose). Run from `Pharm_assit`.
+Requirements: Python 3.12+, Node 22+, PostgreSQL 17+ (or Docker Compose). Run from the repository root. No AI API key is needed for the non-AI workflows.
 
-1. Copy `.env.example` to `.env`. Set a fresh database password and matching `DATABASE_URL`. Never commit `.env`.
-2. Create an empty PostgreSQL database and user, or start only the supplied database with `docker compose up -d db`. The sample local connection uses port **5433**, avoiding the usual existing PostgreSQL port.
-3. Install dependencies yourself:
+1. Copy `.env.example` to `.env`. Set `DATABASE_URL` to your PostgreSQL database; for a new database, choose a fresh password. Never commit `.env`.
+2. Use an existing PostgreSQL database, create an empty one, or start only the supplied database with `docker compose up -d db`. The sample local connection uses port **5433**, avoiding the usual existing PostgreSQL port.
+3. Install dependencies:
 
 ```powershell
 python -m venv backend/.venv
 backend/.venv/Scripts/python.exe -m pip install -e './backend[dev]'
 Set-Location frontend
-npm.cmd install
+npm.cmd ci
 Set-Location ..
 ```
 
-If your `python` points to Python 3.11, use your Python 3.12 executable for the venv command. An empty `backend/.venv` may already exist from initial setup. Keep the generated `frontend/package-lock.json` for repeatable installs; CI and Docker use `npm ci` when that file exists.
+If `python` points to an older or unrelated installation, use your Python 3.12 executable for the venv command. The committed `frontend/package-lock.json` keeps frontend installs repeatable.
 
-4. Migrate, import, and provision accounts:
+4. Migrate the configured database:
 
 ```powershell
 Set-Location backend
 .venv/Scripts/alembic.exe upgrade head
+.venv/Scripts/alembic.exe current
+```
+
+Back up an existing database before migrating it. The revision should now be `0004 (head)`. Existing data and accounts do not need to be imported again. For a **new, empty** database only, import the sample data and create accounts:
+
+```powershell
 .venv/Scripts/python.exe -m app.db.seed
 .venv/Scripts/python.exe -m app.db.create_user manager --role manager
 .venv/Scripts/python.exe -m app.db.create_user marie --role employee --employee-id 3
 ```
 
-The account command prompts for a password of at least 12 characters. No default login is created. Employee IDs are the original IDs 1–6. Use `--json path/to/store.json` for another prototype store. Import is repeatable and does not overwrite existing data. An empty database can instead use `python -c "from app.db.seed import seed; from app.db.session import SessionLocal; s=SessionLocal(); seed(s); s.commit()"` to seed original defaults without the JSON snapshot.
+Migration `0002` adds durable audit events; `0003` and `0004` add exchanges and attendance. The import command loads the included prototype snapshot once. Account creation prompts for a password of at least 12 characters; no default login is created. Employee IDs in the snapshot are 1–6.
 
 5. Start the backend from `backend`:
 
@@ -47,7 +66,7 @@ Set-Location frontend
 npm.cmd run dev
 ```
 
-Open **http://localhost:5173**. Vite proxies `/api` to port 8000. Keep `ALLOWED_ORIGIN=http://localhost:5173`; use that exact browser hostname. API documentation: **http://127.0.0.1:8000/docs**. Unsafe API requests require header `X-PharmAssist: 1` and an authenticated cookie. Login itself requires the header but not a cookie. Swagger's default requests do not automatically add this header.
+Open **http://127.0.0.1:5173**. Vite proxies `/api` to port 8000. Set `ALLOWED_ORIGIN=http://127.0.0.1:5173` in `.env` to match that browser address. API documentation: **http://127.0.0.1:8000/docs**. Unsafe API requests require header `X-PharmAssist: 1` and an authenticated cookie. Login itself requires the header but not a cookie. Swagger's default requests do not automatically add this header.
 
 ## OpenRouter model experimentation
 
@@ -124,4 +143,4 @@ For browser workflow tests, use a **disposable** database: the test calls the ex
 
 CI configuration lives in `.github/workflows/ci.yml`. GitHub discovers it when `Pharm_assit` is the repository root. If the parent workspace is the Git repository, place that workflow in its root `.github/workflows`; no files were created there because the migration scope forbids it. Workflow supports either checkout layout. It tests PostgreSQL/API, frontend lint/types/components/build, and the real browser leave workflow; it does not deploy.
 
-Deployment configuration and outstanding verification: [deployment notes](docs/deployment.md), [validation evidence](docs/validation.md).
+Deployment configuration and limits: [deployment notes](docs/deployment.md).

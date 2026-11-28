@@ -101,6 +101,8 @@ class StoreRepository(StoreHelpers):
 
     def save_store(self, store):
         self.lock()
+        from app.services.exchange import refresh_exchanges
+        refresh_exchanges(self, store)
         self.write_planning("current", store["planning"])
         self.write_planning("reference", store["planning_reference"])
         self.write_absences("current", store["absences"])

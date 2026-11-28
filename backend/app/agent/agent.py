@@ -34,7 +34,7 @@ def chat(provider, dispatcher, history, message):
                     raise ValueError("Expected object")
                 key = (call.function.name, json.dumps(args, sort_keys=True))
                 writes = {"modify_planning", "create_absence", "approve_absence", "reject_absence",
-                          "save_planning_as_reference", "apply_reference_planning"}
+                          "save_planning_as_reference", "apply_reference_planning", "create_shift_exchange"}
                 mutating = call.function.name in writes or (call.function.name == "generate_planning" and args.get("remplacer_existant"))
                 if mutating and key in executed:
                     tool_result = executed[key]
