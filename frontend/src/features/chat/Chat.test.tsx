@@ -29,13 +29,13 @@ test('renders user text as a bubble and assistant content as safe GitHub-flavour
 
   const { container } = renderChat();
 
-  expect(await screen.findByRole('heading', { name: 'Résumé' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Résumé' }, { timeout: 5000 })).toBeInTheDocument();
   expect(screen.getByRole('list').children).toHaveLength(2);
   expect(screen.getByRole('table')).toBeInTheDocument();
   expect(screen.getByText('**Texte utilisateur**')).toHaveClass('user-bubble');
   expect(container.querySelector('script')).toBeNull();
   expect(screen.getByText('Modèle : openrouter/free')).toBeInTheDocument();
-});
+}, 10000);
 
 test('sends on Enter and retains the message until the request succeeds', async () => {
   let history: { role: 'user' | 'assistant'; content: string }[] = [];

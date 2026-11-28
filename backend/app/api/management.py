@@ -3,6 +3,7 @@ from app.core.auth import manager
 from app.api.dependencies import repository
 from app.reports.pdf import Reports
 from app.services.dashboard import dashboard
+from app.services.compliance import compliance_report
 from app.schemas.requests import EmployeeResponse, DashboardResponse
 
 router = APIRouter(tags=["management"], dependencies=[Depends(manager)])
@@ -20,7 +21,7 @@ def employees(repo=Depends(repository)):
 
 @router.get("/compliance")
 def compliance(repo=Depends(repository)) -> dict:
-    return repo.rules().run_full_compliance_check()
+    return compliance_report(repo)
 
 
 @router.get("/alerts")

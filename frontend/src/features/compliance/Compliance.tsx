@@ -1,18 +1,54 @@
 import { useQuery } from '@tanstack/react-query';
-import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
-import type { Compliance as Report } from '../../types/domain';
+import type { Compliance as Report, ComplianceLevel } from '../../types/domain';
 import { Card, LoadState, Metric } from '../../components/ui';
 
-export function Compliance() {
+const levels: Record<ComplianceLevel, string> = { vert: 'Conforme', orange: 'Avertissement', rouge: 'Critique' };
+const detailLabels: Record<string, string> = {
+  jour: 'Jour', shift: 'Créneau', equipe_presente: 'Équipe présente', pde: 'Pharmaciens PDE',
+  employe: 'Employé', employe_absent: 'Employé absent', remplacant: 'Remplaçant', date: 'Date',
+  heures_planifiees: 'Heures planifiées', heures_contrat: 'Heures contractuelles', limite: 'Limite',
+  type_absence: 'Type d’absence', statut: 'Statut', pde_requis: 'PDE requis', solde: 'Solde (jours)',
+  disponibilites: 'Disponibilités', taux: 'Taux (%)', seuil: 'Seuil (%)', seuil_recommande: 'Seuil recommandé (%)',
+};
+
+export function ComplianceCenter() {
   const query = useQuery({ queryKey: ['compliance'], queryFn: () => api<Report>('/compliance') });
-  if (!query.data) return <LoadState pending={query.isPending} error={query.error} />;
-  const report = query.data, r = report.rapport;
-  const groups = Object.values(report.points_conformes.reduce<Record<string, { code: string; message: string; count: number }>>((result, v) => {
-    result[v.code] ??= { code: v.code, message: v.message, count: 0 };
-    result[v.code].count++;
-    return result;
-  }, {}));
-  const chart = [{ name: 'Conformes', value: r.conformes }, { name: 'Critiques', value: r.violations_critiques }, { name: 'Mineures', value: r.violations_mineures }];
-  return <><h1>Rapport de conformité</h1><p className="note">Contrôles du prototype sur données de référence. Ne constitue pas une validation juridique indépendante.</p><div className="metrics"><Metric label="Score" value={`${r.score_conformite}%`} /><Metric label="Vérifications" value={r.total_verifications} /><Metric label="Conformes" value={r.conformes} /><Metric label="Critiques" value={r.violations_critiques} /><Metric label="Mineures" value={r.violations_mineures} /></div><div className="grid-two"><Card title="Violations">{!report.violations_critiques.length && <p>Aucune violation critique détectée.</p>}{[...report.violations_critiques, ...report.violations_mineures].map((v, i) => <article className={`notice ${v.niveau}`} key={i}><h3>{v.code}</h3><p>{v.message}</p></article>)}</Card><Card title="Points conformes"><div className="chart"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={chart} dataKey="value" innerRadius={55} outerRadius={85}><Cell fill="#059669" /><Cell fill="#dc2626" /><Cell fill="#b45309" /></Pie><Tooltip /><Legend /></PieChart></ResponsiveContainer></div>{groups.map(g => <article className="notice vert" key={g.code}><h3>{g.code} · {g.count}</h3><p>{g.message}</p></article>)}</Card></div><a className="button" href="/api/reports/conformite.pdf">Exporter le rapport PDF</a></>;
+  return <Card title="Centre de conformité">
+    <LoadState pending={query.isPending} error={query.error} />
+    {query.data && <>
+      <p className="note">Règles existantes sur le planning, les absences et les soldes courants. Analyse : {query.data.rapport.date_analyse}.</p>
+      <div className="metrics compliance-counts" aria-label="Résultats par règle">
+        <Metric label="Règles conformes" value={query.data.regles.filter(r => r.niveau === 'vert').length} tone="green" />
+        <Metric label="Règles en avertissement" value={query.data.regles.filter(r => r.niveau === 'orange').length} tone="orange" />
+        <Metric label="Règles critiques" value={query.data.regles.filter(r => r.niveau === 'rouge').length} tone="red" />
+      </div>
+      {query.data.regles.map(rule => <details key={rule.id} className={`compliance-rule notice ${rule.niveau}`}>
+        <summary><strong>{rule.libelle}</strong><span className="badge">{levels[rule.niveau]}</span>{rule.source === 'baseline' && <span className="badge">Référence</span>}</summary>
+        {rule.source === 'baseline' && <p className="note">Données de référence : taux enregistré du prototype, indépendant du planning courant.</p>}
+        {!rule.verifications.length && <p>Aucune anomalie détectée par cette règle.</p>}
+        {rule.verifications.map((check, index) => <article className={`compliance-check ${check.niveau}`} key={`${check.code}-${index}`}>
+          <h3>{levels[check.niveau]} · {check.code}</h3>
+          <p>{check.message}</p>
+          <dl className="compliance-details">{Object.entries(check.details).map(([key, value]) => <div key={key}>
+            <dt>{detailLabels[key] || key}</dt>
+            <dd>{Array.isArray(value) ? value.join(', ') || 'Aucun' : typeof value === 'boolean' ? value ? 'Oui' : 'Non' : String(value ?? '—')}</dd>
+          </div>)}</dl>
+          <div className="actions">
+            {check.employees.map(employee => <Link className="button" key={employee.id} to={`/team?employe=${employee.id}`}>{employee.nom}</Link>)}
+            {check.shifts.map(slot => <Link className="button" key={`${slot.jour}-${slot.shift}`} to={`/planning?${new URLSearchParams({ jour: slot.jour, shift: slot.shift })}`}>
+              {slot.jour} · {slot.shift === 'matin' ? 'Matin' : 'Après-midi'}
+            </Link>)}
+          </div>
+        </article>)}
+      </details>)}
+    </>}
+  </Card>;
+}
+
+export function Compliance() {
+  return <><h1>Conformité</h1><ComplianceCenter />
+    <a className="button" href="/api/reports/conformite.pdf">Exporter le rapport PDF de référence</a>
+  </>;
 }

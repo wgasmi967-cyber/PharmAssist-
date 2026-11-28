@@ -24,7 +24,7 @@ const employeeQuestions = [
   ['Mes droits', 'Combien de jours de congés me restent-il ?'],
 ];
 
-export function Chat({ user, embedded = false }: { user: Identity; embedded?: boolean }) {
+export function Chat({ user, embedded = false, contextualActions = [] }: { user: Identity; embedded?: boolean; contextualActions?: { label: string; message: string }[] }) {
   const cache = useQueryClient();
   const [message, setMessage] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -62,6 +62,9 @@ export function Chat({ user, embedded = false }: { user: Identity; embedded?: bo
       </div>
     </header>
     <LoadState pending={status.isPending} error={status.error} />
+    {!!contextualActions.length && user.role === 'manager' && <div className="chat-suggestions dashboard-ai-actions" aria-label="Actions IA du tableau de bord">
+      {contextualActions.map(item => <button key={item.label} disabled={busy || unavailable} onClick={() => send.mutate(item.message)}>{item.label}</button>)}
+    </div>}
     <div className="chat-workspace">
       <LoadState pending={history.isPending} error={history.error} />
       <div ref={logRef} className="chat-log" role="log" aria-live="polite" aria-relevant="additions text">
@@ -111,7 +114,7 @@ export function Chat({ user, embedded = false }: { user: Identity; embedded?: bo
           disabled={busy || unavailable}
         />
         <button className="primary chat-send" type="submit" disabled={busy || unavailable || !message.trim()} aria-label="Envoyer le message">
-          Envoyer
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" /></svg>
         </button>
       </form>
       <small id="chat-keyboard-hint" className="chat-keyboard-hint">Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne</small>

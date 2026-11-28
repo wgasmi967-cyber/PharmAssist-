@@ -136,6 +136,7 @@ class ServiceUnitTests(unittest.TestCase):
                 "violations_mineures",
                 "details_critiques",
                 "details_mineures",
+                "regles",
             },
         )
         self.assertEqual(result["violations_critiques"], len(result["details_critiques"]))

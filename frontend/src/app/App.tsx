@@ -101,14 +101,13 @@ export function App() {
         <Metric label="Pharmaciens PDE" value={dashboard.data.pde} />
         <Metric label="Absences ce mois" value={dashboard.data.metrics.absences_ce_mois} tone="orange" />
         <Metric label="Alertes actives" value={dashboard.data.metrics.alertes_actives} tone="red" />
-        <Metric label="Score conformité" value={`${dashboard.data.compliance_score}%`} tone={dashboard.data.compliance_score >= 90 ? 'green' : dashboard.data.compliance_score >= 75 ? 'orange' : 'red'} />
       </section>}
       <nav className="work-nav" aria-label="Navigation principale">
         {links.map(([path, label]) => <NavLink end={path === '/'} to={path} key={path}>{label}</NavLink>)}
       </nav>
       <Routes>
         {manager ? <>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<Dashboard user={user} />} />
           <Route path="/planning" element={<Planning />} />
           <Route path="/team" element={<Team />} />
           <Route path="/employees" element={<Leave />} />

@@ -36,5 +36,6 @@ test('manager gets shared prototype header, metrics and work-area navigation', a
   expect(await screen.findByRole('heading', { name: /PharmAssist — Tableau de bord RH/ })).toBeInTheDocument();
   expect(await screen.findByText('Pharmacie Centrale')).toBeInTheDocument();
   expect(screen.getByText('Taux de couverture')).toBeInTheDocument();
+  expect(screen.queryByText('Score conformité')).not.toBeInTheDocument();
   expect(screen.getByRole('navigation', { name: 'Navigation principale' })).toHaveTextContent('Planning');
 });
