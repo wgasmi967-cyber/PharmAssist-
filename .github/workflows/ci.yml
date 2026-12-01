@@ -24,7 +24,7 @@ jobs:
       TEST_DATABASE_URL: postgresql+psycopg://postgres:ci-only-password@localhost:5432/pharmassist_test
       REQUIRE_TEST_DATABASE: '1'
       COOKIE_SECURE: 'false'
-      ALLOWED_ORIGIN: http://localhost:5173
+      ALLOWED_ORIGIN: http://127.0.0.1:5173
       E2E_PASSWORD: ci-only-e2e-password
       PHARMASSIST_USER_PASSWORD: ci-only-e2e-password
     steps:
