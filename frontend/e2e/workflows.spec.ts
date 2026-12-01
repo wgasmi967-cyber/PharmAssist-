@@ -27,7 +27,7 @@ test('real backend: manager approves employee leave and employee balance changes
   await request.getByRole('button', { name: 'Approuver' }).click();
   await expect(managerPage.getByRole('status').filter({ hasText: 'approuvée' })).toBeVisible();
   await employeePage.reload();
-  await expect(employeePage.locator('.metric').filter({ hasText: 'Jours de congés restants' }).locator('strong')).toHaveText('14');
+  await expect(employeePage.locator('.portal-balance')).toHaveText(/^14\s*jours congés restants$/);
   expect((await employeePage.request.get('/api/employees')).status()).toBe(403);
   await employeePage.setViewportSize({ width: 375, height: 812 });
   expect(await employeePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
