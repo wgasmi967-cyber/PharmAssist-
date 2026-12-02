@@ -5,6 +5,8 @@ import { api, ApiError } from '../services/api';
 import type { Identity } from '../types/domain';
 import { Feedback, LoadState, Metric } from '../components/ui';
 import { Login } from '../features/auth/Login';
+import { Accounts } from '../features/auth/Accounts';
+import { PasswordSetup } from '../features/auth/PasswordSetup';
 import { Dashboard } from '../features/dashboard/Dashboard';
 import { Planning } from '../features/planning/Planning';
 import { Team } from '../features/employees/Team';
@@ -21,7 +23,7 @@ import type { Dashboard as DashboardData } from '../types/domain';
 const managerLinks = [
   ['/', 'Tableau de bord'], ['/chat', 'Agent IA'], ['/planning', 'Planning'],
   ['/team', 'Équipe'], ['/alerts', 'Alertes'], ['/compliance', 'Conformité'],
-  ['/history', 'Historique'], ['/employees', 'Employés'], ['/exchanges', 'Échanges'], ['/attendance', 'Présences'],
+  ['/history', 'Historique'], ['/employees', 'Employés'], ['/accounts', 'Comptes'], ['/exchanges', 'Échanges'], ['/attendance', 'Présences'],
 ];
 const employeeLinks = [['/portal', 'Mon espace'], ['/chat', 'Mon assistant RH'], ['/exchanges', 'Échanges'], ['/attendance', 'Pointages']];
 
@@ -67,6 +69,7 @@ export function App() {
   if (session.isPending) return <main className="login"><LoadState pending error={null} /></main>;
   if (session.error) return <main className="login"><Feedback error={session.error} /><button onClick={() => session.refetch()}>Réessayer</button></main>;
   if (!user) return <Login />;
+  if (user.must_change_password) return <main className="login"><PasswordSetup required /></main>;
   const links = manager ? managerLinks : employeeLinks;
   const date = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
   return <div className={`shell ${manager ? 'manager-shell' : 'employee-shell'}`} key={user.username}>
@@ -90,6 +93,7 @@ export function App() {
       <div className="account">
         <strong>{user.employee || user.username}</strong>
         <small>{manager ? 'Manager' : 'Employé'}</small>
+        <NavLink to="/account/password">Modifier mon mot de passe</NavLink>
         <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>Mode {theme === 'dark' ? 'clair' : 'sombre'}</button>
         <button disabled={logout.isPending} onClick={() => logout.mutate()}>Se déconnecter</button>
         <Feedback error={logout.error} />
@@ -122,6 +126,7 @@ export function App() {
           <Route path="/planning" element={<Planning />} />
           <Route path="/team" element={<Team />} />
           <Route path="/employees" element={<Leave />} />
+          <Route path="/accounts" element={<Accounts />} />
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/compliance" element={<Compliance />} />
           <Route path="/history" element={<History />} />
@@ -129,6 +134,7 @@ export function App() {
         <Route path="/chat" element={<Chat user={user} />} />
         <Route path="/exchanges" element={<Exchanges manager={manager} />} />
         <Route path="/attendance" element={<Attendance manager={manager} />} />
+        <Route path="/account/password" element={<PasswordSetup />} />
         <Route path="*" element={<Navigate replace to={manager ? '/' : '/portal'} />} />
       </Routes>
     </main>

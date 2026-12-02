@@ -347,6 +347,29 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .embedded-chat .chat-suggestions { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
 .login { background: radial-gradient(ellipse at top, var(--surface-alt), var(--bg) 70%); }
 .login .card { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 8px 30px rgba(0, 0, 0, .12); }
+.login .card { padding: clamp(1.15rem, 5vw, 2rem); }
+.login input, .login button, .employee-accounts input, .employee-accounts button, .auth-password-form input, .auth-password-form button { min-height: 44px; }
+.auth-inline-control { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; }
+.auth-help { color: var(--muted); margin: 1rem 0 .25rem; }
+.auth-password-form small, .employee-accounts small { color: var(--muted); display: block; }
+.account > a { color: var(--muted); padding: .4rem 0; text-decoration: underline; text-underline-offset: .2em; }
+.accounts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1rem; align-items: start; }
+.accounts-grid > .card { min-width: 0; margin: 0; }
+.account-status { color: var(--muted); overflow-wrap: anywhere; }
+.account-access-link { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: .7rem; }
+.chat-thinking { display: flex; align-items: center; gap: .85rem; min-height: 2.5rem; padding: 0 .25rem; color: var(--muted); }
+.chat-thinking-pill {
+  display: block;
+  flex: 0 0 auto;
+  width: 1.5rem;
+  height: .72rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent) 50%, var(--surface) 50%);
+  transform: rotate(-35deg);
+  animation: chat-pill-rotate 1.4s linear 3;
+}
+@keyframes chat-pill-rotate { to { transform: rotate(325deg); } }
 .skip-link { z-index: 100; }
 @media (max-width: 1200px) {
   .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }

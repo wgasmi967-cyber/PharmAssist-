@@ -94,7 +94,11 @@ export function Chat({ user, embedded = false, contextualActions = [] }: { user:
           <button disabled={busy} onClick={() => setConfirmReset(false)}>Annuler</button>
         </div>
       </div>}
-      <Feedback error={send.error || action.error} pending={busy} />
+      {send.isPending && <p className="chat-thinking" role="status">
+        <span className="chat-thinking-pill" aria-hidden="true" />
+        L’assistant prépare sa réponse…
+      </p>}
+      <Feedback error={send.error || action.error} pending={action.isPending} />
       <form className="chat-composer" onSubmit={event => { event.preventDefault(); submitMessage(); }}>
         <label className="visually-hidden" htmlFor="chat-message">Votre message</label>
         <textarea

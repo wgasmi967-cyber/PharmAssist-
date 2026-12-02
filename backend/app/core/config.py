@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     session_hours: int = 8
     allowed_origin: str = "http://localhost:5173"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_starttls: bool = True
     hf_token: str = ""
     hf_model: str = "meta-llama/Llama-3.3-70B-Instruct"
     llm_provider: str = "huggingface"

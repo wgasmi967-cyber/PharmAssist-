@@ -38,7 +38,7 @@ function setup(configured = true, failCompliance = false) {
   });
   vi.stubGlobal('fetch', fetchMock);
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter><Dashboard user={{ username: 'manager', role: 'manager', employee: null }} /></MemoryRouter>
+    <MemoryRouter><Dashboard user={{ username: 'manager', role: 'manager', employee: null, must_change_password: false }} /></MemoryRouter>
   </QueryClientProvider>);
   return fetchMock;
 }

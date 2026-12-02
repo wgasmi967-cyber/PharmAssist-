@@ -43,15 +43,14 @@ Set-Location backend
 .venv/Scripts/alembic.exe current
 ```
 
-Back up an existing database before migrating it. The revision should now be `0004 (head)`. Existing data and accounts do not need to be imported again. For a **new, empty** database only, import the sample data and create accounts:
+Back up an existing database before migrating it. The revision should now be `0007 (head)`. Existing employee passwords remain valid. Unused invitation links and Google connections stop working. Accounts still waiting for activation need a manager password reset. For a **new, empty** database only, import the sample data and create the first manager:
 
 ```powershell
 .venv/Scripts/python.exe -m app.db.seed
 .venv/Scripts/python.exe -m app.db.create_user manager --role manager
-.venv/Scripts/python.exe -m app.db.create_user marie --role employee --employee-id 3
 ```
 
-Migration `0002` adds durable audit events; `0003` and `0004` add exchanges and attendance. The import command loads the included prototype snapshot once. Account creation prompts for a password of at least 12 characters; no default login is created. Employee IDs in the snapshot are 1–6.
+The import command loads the included prototype snapshot once. Manager creation prompts for a password of at least 12 characters. Managers are created through the operator command, not the app. In **Comptes**, a manager creates an account for an existing employee with a username and email. The app emails a generated temporary password, valid for 24 hours; the employee must replace it on first login. Username or email works on the login screen. Managers can issue a new temporary password, update the delivery email, and disable or restore access. Password changes and resets revoke existing sessions.
 
 5. Start the backend from `backend`:
 
@@ -67,6 +66,10 @@ npm.cmd run dev
 ```
 
 Open **http://127.0.0.1:5173**. Vite proxies `/api` to port 8000. Set `ALLOWED_ORIGIN=http://127.0.0.1:5173` in `.env` to match that browser address. API documentation: **http://127.0.0.1:8000/docs**. Unsafe API requests require header `X-PharmAssist: 1` and an authenticated cookie. Login itself requires the header but not a cookie. Swagger's default requests do not automatically add this header.
+
+## Employee account email
+
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, and `SMTP_STARTTLS` in the backend environment before creating or resetting employee accounts. The default port is `587` with STARTTLS. Use a dedicated sending mailbox and a valid sender address. A failed email is shown in **Comptes**; the manager can retry, which generates a fresh temporary password. Passwords appear in the outgoing email but are never returned by the API or stored in plaintext. Production requires HTTPS and secure cookies.
 
 ## OpenRouter model experimentation
 
@@ -98,7 +101,6 @@ Set `ALLOWED_ORIGIN=http://localhost:8080` in `.env`; `COOKIE_SECURE=false` is f
 ```powershell
 docker compose up --build -d
 docker compose exec backend python -m app.db.create_user manager --role manager
-docker compose exec backend python -m app.db.create_user marie --role employee --employee-id 3
 ```
 
 Open **http://localhost:8080**. PostgreSQL uses a persistent volume. The backend starts only after DB health passes, applies Alembic migrations, and imports once. `docker compose down` keeps the database volume; avoid `down -v` unless you intend to delete its contents.

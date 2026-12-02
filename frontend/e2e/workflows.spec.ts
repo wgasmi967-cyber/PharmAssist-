@@ -7,7 +7,7 @@ test('real backend: manager approves employee leave and employee balance changes
   const password = process.env.E2E_PASSWORD;
   if (!password) throw new Error('Set E2E_PASSWORD and provision e2e-manager/e2e-marie in a disposable database.');
   await managerPage.goto('/');
-  await managerPage.getByLabel('Identifiant', { exact: true }).fill('e2e-manager');
+  await managerPage.getByLabel('Identifiant ou email', { exact: true }).fill('e2e-manager');
   await managerPage.getByLabel('Mot de passe', { exact: true }).fill(password);
   await managerPage.getByRole('button', { name: 'Se connecter' }).click();
   await expect(managerPage.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible();
@@ -15,7 +15,7 @@ test('real backend: manager approves employee leave and employee balance changes
   const reset = await managerPage.request.post('/api/reset', { headers: { 'X-PharmAssist': '1' } });
   expect(reset.ok()).toBeTruthy();
   await employeePage.goto('/');
-  await employeePage.getByLabel('Identifiant', { exact: true }).fill('e2e-marie');
+  await employeePage.getByLabel('Identifiant ou email', { exact: true }).fill('e2e-marie');
   await employeePage.getByLabel('Mot de passe', { exact: true }).fill(password);
   await employeePage.getByRole('button', { name: 'Se connecter' }).click();
   await expect(employeePage.getByRole('heading', { name: 'Mon espace' })).toBeVisible();

@@ -148,9 +148,13 @@ class User(Base):
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(100), unique=True)
-    password_hash: Mapped[str] = mapped_column(Text)
+    email: Mapped[str | None] = mapped_column(String(320))
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    temporary_password_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     role: Mapped[str] = mapped_column(String(10))
     employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id"), unique=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
 
 class LoginSession(Base):

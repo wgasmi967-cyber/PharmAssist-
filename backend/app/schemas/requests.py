@@ -12,7 +12,7 @@ class StrictModel(BaseModel):
 
 
 class Login(StrictModel):
-    username: str = Field(min_length=1, max_length=100)
+    username: str = Field(min_length=1, max_length=320)
     password: str = Field(min_length=1, max_length=256)
 
 
@@ -20,6 +20,30 @@ class Identity(BaseModel):
     username: str
     role: Literal["manager", "employee"]
     employee: str | None
+    must_change_password: bool
+
+
+NewPassword = Annotated[str, Field(min_length=12, max_length=256)]
+EmployeeEmail = Annotated[str, Field(min_length=3, max_length=320,
+    pattern=r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$")]
+
+
+class EmployeeAccountCreate(StrictModel):
+    username: str = Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_.@+-]+$")
+    email: EmployeeEmail
+
+
+class EmployeePasswordReset(StrictModel):
+    email: EmployeeEmail | None = None
+
+
+class EmployeeAccessState(StrictModel):
+    enabled: bool = Field(strict=True)
+
+
+class ChangePassword(StrictModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    password: NewPassword
 
 
 class ModifyPlanning(StrictModel):

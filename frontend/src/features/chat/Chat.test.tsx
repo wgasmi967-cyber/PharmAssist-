@@ -7,7 +7,7 @@ import type { Identity } from '../../types/domain';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const manager: Identity = { username: 'manager', role: 'manager', employee: null };
+const manager: Identity = { username: 'manager', role: 'manager', employee: null, must_change_password: false };
 
 function renderChat() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

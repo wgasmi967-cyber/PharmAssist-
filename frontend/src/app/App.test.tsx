@@ -39,3 +39,13 @@ test('manager gets shared prototype header, metrics and work-area navigation', a
   expect(screen.queryByText('Score conformité')).not.toBeInTheDocument();
   expect(screen.getByRole('navigation', { name: 'Navigation principale' })).toHaveTextContent('Planning');
 });
+
+test('temporary password only shows the required password change', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+    username: 'alice', role: 'employee', employee: 'Alice', must_change_password: true,
+  }))));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/portal']}><App /></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByRole('heading', { name: 'Choisir votre mot de passe' })).toBeInTheDocument();
+  expect(screen.queryByRole('navigation', { name: 'Navigation principale' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Mon espace' })).not.toBeInTheDocument();
+});

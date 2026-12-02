@@ -3,6 +3,7 @@ import json
 import os
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace as NS
 import pytest
@@ -23,7 +24,7 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.db.seed import seed
 from app.db.create_user import create_user
-from app.models.entities import Employee, Action, LoginSession
+from app.models.entities import Employee, Action, AuditEvent, LoginSession, User
 from app.repositories.store import StoreRepository
 from app.services.dispatch import Dispatcher, AccessDenied, InvalidArguments
 
@@ -82,6 +83,97 @@ def client_for(username="manager"):
     return client
 
 
+def test_manager_creates_employee_and_first_login_is_restricted(database, monkeypatch):
+    from app.services import account_mail
+
+    sent = []
+    monkeypatch.setattr(settings, "smtp_host", "mail.example")
+    monkeypatch.setattr(settings, "smtp_from", "staff@example.com")
+    monkeypatch.setattr(account_mail, "send_temporary_password", lambda *args: sent.append(args))
+    target = "/api/auth/accounts/1"
+    with client_for() as boss, client_for("marie") as colleague, TestClient(app, headers={"X-PharmAssist": "1"}) as employee:
+        assert colleague.post(target, json={"username": "new-user", "email": "new@example.com"}).status_code == 403
+        assert boss.post(target, json={"username": "manager", "email": "new@example.com"}).status_code == 409
+        reply = boss.post(target, json={"username": "new-user", "email": "New@Example.com"})
+        assert reply.status_code == 200, reply.text
+        assert reply.json()["email_sent"] is True
+        assert sent[0][:2] == ("new@example.com", "new-user")
+        assert boss.post("/api/auth/accounts/2", json={"username": "other", "email": "NEW@example.com"}).status_code == 409
+        assert boss.post("/api/auth/accounts/2", json={"username": "new@example.com", "email": "other@example.com"}).status_code == 409
+        temporary = sent[0][2]
+        assert employee.post("/api/auth/login", json={"username": "NEW@example.com", "password": temporary}).json()["must_change_password"] is True
+        assert employee.get("/api/auth/me").json()["must_change_password"] is True
+        assert employee.get("/api/portal").status_code == 403
+        assert employee.get("/api/chat/history").status_code == 403
+        assert employee.post("/api/auth/password", json={"current_password": temporary, "password": "new-password-123"}).status_code == 200
+        assert employee.get("/api/auth/me").status_code == 401
+        assert employee.post("/api/auth/login", json={"username": "new-user", "password": temporary}).status_code == 401
+        assert employee.post("/api/auth/login", json={"username": "new-user", "password": "new-password-123"}).json()["must_change_password"] is False
+        assert employee.get("/api/portal").status_code == 200
+        assert boss.post(target, json={"username": "new-user", "email": "new@example.com"}).status_code == 409
+        assert employee.get("/api/auth/google/start").status_code == 404
+        assert employee.post("/api/auth/activate", json={}).status_code == 404
+
+
+def test_manager_reset_delivery_failure_expiry_and_revocation(database, monkeypatch):
+    from app.services import account_mail
+
+    sent = []
+    monkeypatch.setattr(settings, "smtp_host", "mail.example")
+    monkeypatch.setattr(settings, "smtp_from", "staff@example.com")
+
+    def fail(*args):
+        sent.append(args)
+        raise OSError("smtp unavailable")
+
+    monkeypatch.setattr(account_mail, "send_temporary_password", fail)
+    with client_for() as boss, client_for("marie") as old_session:
+        target = "/api/auth/accounts/3/reset"
+        assert old_session.get("/api/portal").status_code == 200
+        assert boss.post(target, json={}).status_code == 422
+        reply = boss.post(target, json={"email": "marie@example.com"})
+        assert reply.status_code == 200 and reply.json()["email_sent"] is False
+        assert old_session.get("/api/auth/me").status_code == 401
+        first_password = sent[-1][2]
+        with database.begin() as db:
+            account = db.scalar(select(User).where(User.username == "marie"))
+            assert first_password != account.password_hash
+            account.temporary_password_expires = datetime.now(timezone.utc) - timedelta(seconds=1)
+        assert boss.post("/api/auth/login", json={"username": "marie", "password": first_password}).status_code == 401
+        monkeypatch.setattr(account_mail, "send_temporary_password", lambda *args: sent.append(args))
+        assert boss.post(target, json={}).json()["email_sent"] is True
+        assert sent[-1][2] != first_password
+        with TestClient(app, headers={"X-PharmAssist": "1"}) as fresh:
+            assert fresh.post("/api/auth/login", json={"username": "marie@example.com", "password": sent[-1][2]}).status_code == 200
+        assert boss.patch("/api/auth/accounts/3", json={"enabled": False}).status_code == 200
+        assert boss.post(target, json={}).status_code == 409
+        assert boss.patch("/api/auth/accounts/3", json={"enabled": True}).status_code == 200
+
+
+def test_authenticated_password_change_revokes_sessions(database):
+    with client_for() as first, client_for() as second:
+        body = {"current_password": "test-password-123", "password": "changed-password-123"}
+        assert first.post("/api/auth/password", json={**body, "current_password": "wrong"}).status_code == 400
+        assert first.post("/api/auth/password", json=body).status_code == 200
+        assert first.get("/api/auth/me").status_code == 401
+        assert second.get("/api/auth/me").status_code == 401
+
+
+def test_operator_recovers_manager_without_active_session(database, monkeypatch):
+    from app.db import reset_manager_password
+
+    monkeypatch.setattr(reset_manager_password, "SessionLocal", database)
+    monkeypatch.setattr("sys.argv", ["reset_manager_password", "manager"])
+    monkeypatch.setattr(reset_manager_password.getpass, "getpass", lambda _: "operator-password-123")
+    with client_for() as boss:
+        reset_manager_password.main()
+        assert boss.get("/api/auth/me").status_code == 401
+        assert boss.post("/api/auth/login", json={"username": "manager", "password": "operator-password-123"}).status_code == 200
+    with database.begin() as db:
+        event = db.scalar(select(AuditEvent).where(AuditEvent.action == "manager_password_recovered"))
+        assert event.actor == {"source": "cli"}
+
+
 def test_import_is_repeatable_and_roundtrips_exact_state(database):
     expected = json.loads((BACKEND / "seed/prototype.json").read_text(encoding="utf-8"))
     with database.begin() as db:
@@ -97,7 +189,7 @@ def test_dashboard_manager_read_endpoints_and_pdf(database):
     with client_for() as client:
         identity = client.get("/api/auth/me")
         assert identity.status_code == 200
-        assert identity.json() == {"username": "manager", "role": "manager", "employee": None}
+        assert identity.json() == {"username": "manager", "role": "manager", "employee": None, "must_change_password": False}
         assert client.get("/api/health").json() == {"status": "ok"}
         dashboard = client.get("/api/dashboard").json()
         assert (dashboard["employees"], dashboard["pde"], dashboard["metrics"]["taux_couverture"]) == (6, 3, 94)
@@ -122,7 +214,7 @@ def test_employee_permissions_and_session_logout(database):
     with client_for("marie") as client:
         identity = client.get("/api/auth/me")
         assert identity.status_code == 200
-        assert identity.json() == {"username": "marie", "role": "employee", "employee": "Marie Leroy"}
+        assert identity.json() == {"username": "marie", "role": "employee", "employee": "Marie Leroy", "must_change_password": False}
         for path in ["dashboard", "employees", "planning", "history", "compliance", "alerts", "reports/planning.pdf"]:
             assert client.get("/api/" + path).status_code == 403
         portal = client.get("/api/portal").json()
