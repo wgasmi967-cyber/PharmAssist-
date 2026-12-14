@@ -14,6 +14,7 @@ const icons = {
   panel: 'M3 4h18v16H3zM9 4v16m7-11-3 3 3 3',
   close: 'm6 6 12 12M18 6 6 18',
   exchange: 'M3 7h17l-4-4m4 14H3l4 4',
+  document: 'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h8',
 };
 type IconName = keyof typeof icons;
 
@@ -36,6 +37,7 @@ const managerLinks: (LinkItem | Group)[] = [
     { path: '/planning', label: 'Planning hebdomadaire' }, { path: '/planning/exchanges', label: 'Échanges de shifts' },
   ] },
   { path: '/attendance', label: 'Présences', icon: 'clock' },
+  { path: '/documents', label: 'Documents RH', icon: 'document' },
   { label: 'Conformité', icon: 'shield', children: [
     { path: '/compliance', label: 'Règles métier' }, { path: '/compliance/alerts', label: 'Alertes' },
   ] },
@@ -47,6 +49,7 @@ const employeeLinks: LinkItem[] = [
   { path: '/chat', label: 'Mon assistant RH', icon: 'spark' },
   { path: '/exchanges', label: 'Échanges', icon: 'exchange' },
   { path: '/attendance', label: 'Pointages', icon: 'clock' },
+  { path: '/documents', label: 'Mes documents', icon: 'document' },
 ];
 
 export function Brand({ to }: { to?: string }) {

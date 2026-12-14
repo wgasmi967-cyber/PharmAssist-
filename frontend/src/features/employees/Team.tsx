@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import type { Employee } from '../../types/domain';
 import { Card, Feedback, LoadState } from '../../components/ui';
+import { Documents } from '../documents/Documents';
 
 const photoPath = (id: number) => `/employees/${id}/photo`;
 
@@ -76,6 +77,7 @@ function EmployeeProfile({ employee }: { employee: Employee }) {
         <Link className="button" to={`/employees/accounts?employe=${employee.id}`}>Gérer le compte</Link>
       </Card>
     </div>
+    <Card title="Documents RH"><Documents manager dossierEmployeeId={employee.id} /></Card>
   </>;
 }
 

@@ -283,6 +283,23 @@
 .employee-facts dt { color: var(--muted); font-size: .85rem; }
 .employee-facts dd { margin: 0; }
 
+.documents-workspace { display: grid; gap: 1rem; }
+.documents-workspace > h1 { margin-bottom: 0; }
+.document-folders, .document-filters, .document-list, .document-review-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.document-folders { margin: .6rem 0; }
+.document-folders button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.document-breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem; font-size: .85rem; }
+.document-breadcrumb button { background: transparent; border: 0; padding: .3rem; color: var(--accent); }
+.document-filters label { flex: 1 1 160px; }
+.document-list { flex-direction: column; }
+.document-list article, .document-request { border-top: 1px solid var(--border); padding: .7rem 0; }
+.document-list article small { display: block; color: var(--muted); }
+.document-title { padding: .15rem 0; border: 0; background: none; color: var(--accent); font-weight: 800; text-align: left; }
+.document-form { display: grid; gap: .7rem; max-width: 460px; }
+.document-form h3 { margin: .2rem 0; }
+.document-form textarea { min-height: 80px; }
+.document-review-actions { align-items: end; margin: 1rem 0; }
+
 .login .login-with-photo {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(290px, 1fr);

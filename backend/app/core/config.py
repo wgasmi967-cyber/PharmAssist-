@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = ""
     smtp_starttls: bool = True
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
+    supabase_documents_bucket: str = "hr-documents"
+    document_max_bytes: int = 10 * 1024 * 1024
     hf_token: str = ""
     hf_model: str = "meta-llama/Llama-3.3-70B-Instruct"
     llm_provider: str = "huggingface"

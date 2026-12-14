@@ -7,14 +7,14 @@ frontend/src/
   app/                 session-aware layout and role-specific routes
   components/          shared cards, metrics, loading/error feedback
   features/            auth, dashboard, planning, employees, leave,
-                       alerts, compliance, history, portal, chat
+                       alerts, compliance, history, portal, chat, documents
   hooks/               mutation handling and cache invalidation
   services/            typed fetch client, cookies and CSRF header
   types/               API data contracts
 
 backend/app/
   main.py              application assembly and browser request protection
-  api/                 auth, planning, leave, management, portal, chat routers
+  api/                 auth, planning, leave, management, portal, chat, documents routers
   schemas/             validated request and response contracts
   services/            migrated planning, leave, employee, compliance handlers
   agent/               original prompts, context, tool schemas, five-turn loop,
@@ -43,6 +43,8 @@ Release 01 reuses the shared application-state lock for exchanges and attendance
 Exchanges reference dated occurrences of the published weekly slots and preserve
 the affected rosters and times as snapshots. Attendance records preserve planned
 times separately from actual timestamps. See [workforce management](workforce-management.md).
+
+M02 stores document metadata and requests in separate relational tables. Binary files live in a private Supabase Storage bucket. Document review never changes attendance, leave, or structured employee information. See [document management](document-management.md).
 
 Employee IDs and notification IDs remain unchanged. Absence identity is `(scope, employee_id, date)` with stable database IDs; source ordering is stored separately. Slots are keyed by scope/day/shift; assignments keep ordered labels and nullable employee IDs so the source's no-PDE marker survives. History IDs derive from source list positions. Multi-record leave, planning, notifications and history writes commit atomically.
 

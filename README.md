@@ -8,6 +8,7 @@ An AI-assisted workforce management application for a pharmacy. It combines a Re
 - **Shift exchanges:** employees request reciprocal swaps; the colleague accepts or declines; a manager decides. The backend checks the proposed swap and rechecks it before an atomic schedule update. Requests have expiration, cancellation, history and conflict protection.
 - **QR attendance:** managers display a rotating, short-lived QR challenge. Authenticated employees record arrival and departure; managers review discrepancies, correct records with a reason and validate them. Actual attendance stays separate from planned shifts and payroll.
 - **Contextual assistant:** dashboard actions analyze planning, explain rule violations, find conflicts, suggest solutions and summarize absences. The assistant can consult authorized exchange and attendance data and create an explicitly requested exchange; clock-in and clock-out require the QR interface.
+- **Documents RH (M02):** managers navigate virtual employee folders, upload and review files, request missing documents and track replacements. Employees see their authorized documents and submit responses. Files use a private Supabase Storage bucket; metadata uses the existing database.
 
 ## AI Agent  Workflow 
 
@@ -43,7 +44,7 @@ Set-Location backend
 .venv/Scripts/alembic.exe current
 ```
 
-Back up an existing database before migrating it. The revision should now be `0013 (head)`. Existing employee passwords remain valid. Unused invitation links and Google connections stop working. Accounts still waiting for activation need a manager password reset. For a **new, empty** database only, import the sample data and create the first manager:
+Back up an existing database before migrating it. The revision should now be `0014 (head)`. Existing employee passwords remain valid. Unused invitation links and Google connections stop working. Accounts still waiting for activation need a manager password reset. For a **new, empty** database only, import the sample data and create the first manager:
 
 ```powershell
 .venv/Scripts/python.exe -m app.db.seed
@@ -68,6 +69,8 @@ npm.cmd run dev
 Open **http://127.0.0.1:5173**. Vite proxies `/api` to port 8000. Set `ALLOWED_ORIGIN=http://127.0.0.1:5173` in `.env` to match that browser address. API documentation: **http://127.0.0.1:8000/docs**. Unsafe API requests require header `X-PharmAssist: 1` and an authenticated cookie. Login itself requires the header but not a cookie. Swagger's default requests do not automatically add this header.
 
 ## Workspace and photos
+
+See [M02 document management](docs/document-management.md) for Storage setup, document permissions, API routes, and production limits. M02 needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in backend environment and a private `hr-documents` bucket. Database connection alone cannot access Storage.
 
 Open **Employés → Annuaire** and select a person to add, replace, or remove their portrait. The manager can upload a still JPEG, PNG, or WebP up to 5 MB and 16 megapixels. Portraits are stored privately in PostgreSQL.
 

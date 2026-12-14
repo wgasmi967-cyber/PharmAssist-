@@ -3,7 +3,7 @@ from app.core.observability import logger, request_metrics
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from app.api import auth, planning, leave, management, portal, chat, exchanges, attendance
+from app.api import auth, planning, leave, management, portal, chat, exchanges, attendance, documents
 from app.core.config import settings
 from app.db.session import get_db
 
@@ -46,5 +46,5 @@ def health(db=Depends(get_db, scope="function")) -> dict:
     return {"status": "ok"}
 
 
-for routes in (auth, planning, leave, management, portal, chat, exchanges, attendance):
+for routes in (auth, planning, leave, management, portal, chat, exchanges, attendance, documents):
     app.include_router(routes.router, prefix="/api")

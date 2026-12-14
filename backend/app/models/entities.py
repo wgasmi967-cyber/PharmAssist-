@@ -266,3 +266,50 @@ class LoginSession(Base):
     conversation: Mapped[list] = mapped_column(JSON, default=list)
 
 
+class DocumentRequest(Base):
+    __tablename__ = "document_requests"
+    __table_args__ = (CheckConstraint("status IN ('OPEN', 'COMPLETED', 'CANCELLED')"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"), index=True)
+    category: Mapped[str] = mapped_column(String(40))
+    description: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(12), default="OPEN")
+    requested_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Document(Base):
+    __tablename__ = "documents"
+    __table_args__ = (
+        CheckConstraint("status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED', 'ARCHIVED')"),
+        CheckConstraint("version > 0"),
+        CheckConstraint("file_size > 0"),
+        CheckConstraint("employee_id IS NOT NULL OR employee_visible = false"),
+        UniqueConstraint("previous_document_id"),
+        Index("ix_documents_employee_category_status", "employee_id", "category", "status"),
+        Index("ix_documents_uploaded_at", "uploaded_at"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    original_filename: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(40))
+    storage_key: Mapped[str] = mapped_column(String(100), unique=True)
+    mime_type: Mapped[str] = mapped_column(String(40))
+    file_size: Mapped[int] = mapped_column(Integer)
+    checksum: Mapped[str] = mapped_column(String(64))
+    version: Mapped[int] = mapped_column(Integer)
+    previous_document_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
+    document_request_id: Mapped[int | None] = mapped_column(ForeignKey("document_requests.id"), index=True)
+    absence_id: Mapped[int | None] = mapped_column(ForeignKey("absences.id"))
+    attendance_correction_id: Mapped[int | None] = mapped_column(ForeignKey("attendance_correction_proposals.id"))
+    employee_visible: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(20))
+    uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
+
+

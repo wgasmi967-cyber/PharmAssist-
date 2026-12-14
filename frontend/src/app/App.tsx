@@ -18,6 +18,7 @@ import { Portal } from '../features/portal/Portal';
 import { Chat } from '../features/chat/Chat';
 import { Exchanges } from '../features/exchanges/Exchanges';
 import { Attendance } from '../features/attendance/Attendance';
+import { Documents } from '../features/documents/Documents';
 import { Brand, Navigation, NavIcon } from './Navigation';
 import { pharmacyPhotos } from './pharmacyPhotos';
 
@@ -172,6 +173,7 @@ function WorkArea({ user, theme, toggleTheme }: { user: Identity; theme: string;
           <Route path="/planning" element={<Planning />} />
           <Route path="/planning/exchanges" element={<Exchanges manager />} />
           <Route path="/attendance" element={<Attendance manager />} />
+          <Route path="/documents" element={<Documents manager />} />
           <Route path="/compliance" element={<Compliance />} />
           <Route path="/compliance/alerts" element={<Alerts />} />
           <Route path="/history" element={<History />} />
@@ -183,6 +185,7 @@ function WorkArea({ user, theme, toggleTheme }: { user: Identity; theme: string;
           <Route path="/portal" element={<Portal user={user} />} />
           <Route path="/exchanges" element={<Exchanges manager={false} />} />
           <Route path="/attendance" element={<Attendance manager={false} />} />
+          <Route path="/documents" element={<Documents manager={false} />} />
         </>}
         <Route path="/chat" element={<Chat user={user} />} />
         <Route path="/account/password" element={<PasswordSetup />} />
