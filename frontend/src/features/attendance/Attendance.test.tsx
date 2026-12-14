@@ -28,9 +28,9 @@ test('scanned QR requires explicit FINISH for the employee’s open record', asy
   render(<QueryClientProvider client={new QueryClient()}>
     <MemoryRouter initialEntries={['/attendance#qr=synthetic']}><Attendance manager={false} /></MemoryRouter>
   </QueryClientProvider>);
-  const finish = screen.getByRole('button', { name: 'Pointer le départ' });
+  const finish = await screen.findByRole('button', { name: 'Pointer le départ' });
   await waitFor(() => expect(finish).toBeEnabled(), { timeout: 5000 });
-  expect(screen.getByRole('button', { name: 'Pointer l’arrivée' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Pointer l’arrivée' })).not.toBeInTheDocument();
   expect(fake.mock.calls.every(([path]) => !path.endsWith('/events'))).toBe(true);
   await userEvent.click(finish);
   expect(await screen.findByText('Présence écoulée : 240 min · Écart de durée : 0 min')).toBeInTheDocument();

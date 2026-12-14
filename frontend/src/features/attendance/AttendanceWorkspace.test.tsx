@@ -52,9 +52,10 @@ test('manager sees missing attendance without a record and can filter normal rec
   expect(await screen.findByText(/Présence attendue sans pointage/)).toBeInTheDocument();
   expect(screen.getAllByText(/Hors planning/).length).toBeGreaterThan(0);
   await userEvent.selectOptions(screen.getByLabelText('Filtre'), 'normal');
-  expect(screen.getByText(/Julie Bernard · Validé/)).toBeInTheDocument();
-  expect(screen.queryByText(/Marie Leroy · À examiner/)).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: /Julie Bernard.*Validé/ })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /Marie Leroy.*À examiner/ })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Valider les pointages normaux du mois' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Confirmer la validation' }));
   await waitFor(() => expect(fake.mock.calls.some(([url, init]) => String(url).includes('/validate-normal') && init?.method === 'POST')).toBe(true));
 });
 
@@ -107,6 +108,7 @@ test('manager reviews employee correction request with a recorded reason', async
   const request = (await screen.findByText(/Demande #12/)).closest('article')!;
   await userEvent.type(within(request).getByLabelText('Motif de décision'), 'Registre contrôlé');
   await userEvent.click(within(request).getByRole('button', { name: 'Approuver' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Confirmer l’approbation' }));
   await waitFor(() => expect(fake.mock.calls.some(([url, init]) => String(url).endsWith('/attendance/correction-proposals/12/approve')
     && init?.method === 'POST' && JSON.parse(String(init.body)).reason === 'Registre contrôlé')).toBe(true));
 });
@@ -130,6 +132,7 @@ test('monthly tab closes only through manager action', async () => {
   const close = await screen.findByRole('button', { name: 'Clôturer le mois' });
   await waitFor(() => expect(close).toBeEnabled());
   await userEvent.click(close);
+  await userEvent.click(screen.getByRole('dialog').querySelector('button.primary')!);
   await waitFor(() => expect(fake.mock.calls.some(([url, init]) => String(url).endsWith(`/attendance/months/${month}/close`) && init?.method === 'POST')).toBe(true));
 });
 

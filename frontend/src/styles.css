@@ -341,6 +341,23 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .attendance-ai-action dl div { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 3fr); gap: .75rem; }
 .attendance-ai-action dd { white-space: pre-wrap; }
 .attendance-ai-actions pre { overflow-x: auto; font-size: .8rem; }
+.attendance-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: .65rem; margin-bottom: 1rem; }
+.attendance-overview > div { display: grid; gap: .2rem; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: .7rem; background: var(--surface); }
+.attendance-overview strong { color: var(--text); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.attendance-overview span { color: var(--muted); font-size: .85rem; }
+.attendance-badge { display: inline-flex; align-items: center; width: fit-content; padding: .2rem .5rem; border: 1px solid var(--border); border-radius: 999px; background: var(--soft); color: var(--text); font: 600 .78rem Nunito, sans-serif; }
+.attendance-badge.warning, .attendance-badge.status-incomplete, .attendance-badge.status-pending_review { border-color: var(--warning); color: var(--text); background: color-mix(in srgb, var(--warning) 14%, var(--surface)); }
+.attendance-badge.status-validated { border-color: var(--accent); background: var(--soft); }
+.attendance-badge.status-clocked_in { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 12%, var(--surface)); }
+.attendance-reasons { display: flex; flex-wrap: wrap; gap: .35rem; margin: .55rem 0; }
+.attendance-state { border-left: 3px solid var(--blue); padding: .5rem .75rem; background: color-mix(in srgb, var(--blue) 10%, var(--surface)); color: var(--text); }
+.attendance-close-preview { margin: 1rem 0; padding: .85rem 1rem; border: 1px solid var(--accent); border-radius: .7rem; background: var(--soft); }
+.attendance-close-preview p { margin: .4rem 0 0; }
+.attendance-confirm { width: min(92vw, 480px); max-height: min(85dvh, 600px); padding: 1.5rem; border: 1px solid var(--border); border-radius: .8rem; background: var(--surface); color: var(--text); }
+.attendance-confirm::backdrop { background: #07100eaa; }
+.attendance-mobile-list { display: none; }
+.attendance-desktop-table thead { position: sticky; top: 0; background: var(--surface); }
+@media (max-width: 700px) { .attendance-desktop-table { display: none; } .attendance-mobile-list { display: block; } }
 .user-bubble { border: 1px solid color-mix(in srgb, var(--blue) 20%, var(--border)); background: color-mix(in srgb, var(--blue) 8%, var(--surface)); }
 .chat-composer textarea { background: transparent; }
 .chat-suggestions button:hover { border-color: var(--accent); }
