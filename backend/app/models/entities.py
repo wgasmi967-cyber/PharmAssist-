@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, text
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, JSON, LargeBinary, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -24,6 +24,12 @@ class Employee(Base):
     jours_conge_restants: Mapped[int] = mapped_column(Integer)
     baseline_balance: Mapped[int] = mapped_column(Integer)
     disponibilites: Mapped[list] = mapped_column(JSON)
+
+
+class EmployeePhoto(Base):
+    __tablename__ = "employee_photos"
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"), primary_key=True)
+    image: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 class Slot(Base):
@@ -118,7 +124,7 @@ class AttendanceChallenge(Base):
 class Attendance(Base):
     __tablename__ = "attendance_records"
     __table_args__ = (
-        UniqueConstraint("employee_id", "planned_shift"),
+        Index("ix_attendance_records_employee_id_planned_shift", "employee_id", "planned_shift"),
         UniqueConstraint("employee_id", "start_challenge"),
         UniqueConstraint("employee_id", "finish_challenge"),
         CheckConstraint("clock_out_at IS NULL OR (clock_in_at IS NOT NULL AND clock_out_at > clock_in_at)"),
@@ -134,10 +140,105 @@ class Attendance(Base):
     planned_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     clock_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     clock_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    original_clock_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    original_clock_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     start_challenge: Mapped[str | None] = mapped_column(String(64))
     finish_challenge: Mapped[str | None] = mapped_column(String(64))
     validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     validator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+class AttendanceCorrectionProposal(Base):
+    __tablename__ = "attendance_correction_proposals"
+    __table_args__ = (
+        CheckConstraint("kind IN ('missing_start', 'missing_finish', 'incorrect_times')",
+                        name="ck_attendance_proposal_kind"),
+        CheckConstraint("record_id IS NOT NULL OR (planned_shift IS NOT NULL AND kind = 'missing_start')",
+                        name="ck_attendance_proposal_target"),
+        CheckConstraint("clock_out_at > clock_in_at", name="ck_attendance_proposal_interval"),
+        CheckConstraint(
+            "(status = 'pending' AND decided_at IS NULL AND reviewer_id IS NULL AND decision_reason IS NULL "
+            "AND result_record_id IS NULL) OR "
+            "(status IN ('approved', 'rejected') AND decided_at IS NOT NULL AND reviewer_id IS NOT NULL "
+            "AND decision_reason IS NOT NULL AND (result_record_id IS NOT NULL) = (status = 'approved'))",
+            name="ck_attendance_proposal_decision",
+        ),
+        Index("ix_attendance_correction_proposals_status_employee", "status", "employee_id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"))
+    record_id: Mapped[int | None] = mapped_column(ForeignKey("attendance_records.id"))
+    result_record_id: Mapped[int | None] = mapped_column(ForeignKey("attendance_records.id"))
+    day: Mapped[date] = mapped_column(Date)
+    planned_shift: Mapped[str | None] = mapped_column(String(24))
+    kind: Mapped[str] = mapped_column(String(20))
+    clock_in_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    clock_out_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    target_snapshot: Mapped[dict] = mapped_column(JSON)
+    reason: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    decision_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class AdditionalHoursDecision(Base):
+    __tablename__ = "attendance_additional_hours"
+    __table_args__ = (
+        CheckConstraint("approved_seconds >= 0 AND approved_seconds <= eligible_seconds"),
+        Index("ix_additional_hours_employee_day", "employee_id", "day"),
+        Index("uq_additional_hours_active", "employee_id", "day", unique=True,
+              postgresql_where=text("superseded_at IS NULL")),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"))
+    day: Mapped[date] = mapped_column(Date)
+    eligible_seconds: Mapped[int] = mapped_column(Integer)
+    approved_seconds: Mapped[int] = mapped_column(Integer)
+    source_hash: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(Text)
+    reviewer_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AttendanceMonthValidation(Base):
+    __tablename__ = "attendance_month_validations"
+    __table_args__ = (UniqueConstraint("employee_id", "month"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"))
+    month: Mapped[date] = mapped_column(Date)
+    source_hash: Mapped[str] = mapped_column(String(64))
+    validated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    validator_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+
+
+class AttendanceMonthClose(Base):
+    __tablename__ = "attendance_month_closings"
+    __table_args__ = (UniqueConstraint("month", "version"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    month: Mapped[date] = mapped_column(Date)
+    version: Mapped[int] = mapped_column(Integer)
+    snapshot: Mapped[dict] = mapped_column(JSON)
+    closed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    closer_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    reopened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reopener_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reopen_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class AttendanceActionProposal(Base):
+    __tablename__ = "attendance_action_proposals"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    operation: Mapped[str] = mapped_column(String(40))
+    arguments: Mapped[dict] = mapped_column(JSON)
+    source_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    result: Mapped[dict | None] = mapped_column(JSON)
 
 
 class User(Base):

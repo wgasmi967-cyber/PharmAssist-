@@ -3,13 +3,17 @@ import json
 from copy import deepcopy
 from datetime import date
 from jsonschema import Draft202012Validator, ValidationError
-from app.agent.tool_schemas import ATTENDANCE_SCHEMA, EXCHANGE_SCHEMAS, TOOLS_SCHEMA
+from app.agent.tool_schemas import ATTENDANCE_SCHEMAS, EXCHANGE_SCHEMAS, TOOLS_SCHEMA
 from app.services.planning import PlanningService
 from app.services.leave import LeaveService
 from app.services.employees import EmployeesService
 from app.services.compliance import ComplianceService
 from app.services.exchange import ExchangeError, ExchangeService
 from app.services.attendance import AttendanceError, AttendanceService
+from app.services.attendance_projection import AttendanceProjection
+from app.services.attendance_management import (
+    list_additional_hours, month_status, prepare_action,
+)
 
 EMPLOYEE_TOOLS = {"get_employee_schedule", "get_notifications", "create_absence"}
 SERVICES = {
@@ -36,12 +40,14 @@ class Dispatcher:
     @property
     def schemas(self):
         schemas = [s for s in TOOLS_SCHEMA if self.role == "manager" or s["function"]["name"] in EMPLOYEE_TOOLS]
-        return schemas + [ATTENDANCE_SCHEMA] + [schema for name, schema in EXCHANGE_SCHEMAS.items()
+        schemas += [schema for name, schema in ATTENDANCE_SCHEMAS.items()
+                    if self.role == "manager" or name not in {"get_attendance_month_status", "prepare_attendance_action"}]
+        return schemas + [schema for name, schema in EXCHANGE_SCHEMAS.items()
                           if name == "list_shift_exchanges" or self.role == "employee"]
 
     def execute(self, name, args):
         exchange = EXCHANGE_SCHEMAS.get(name)
-        workforce_schema = ATTENDANCE_SCHEMA if name == "list_attendance" else exchange
+        workforce_schema = ATTENDANCE_SCHEMAS.get(name) or exchange
         source = [workforce_schema] if workforce_schema else TOOLS_SCHEMA
         schema = next((s["function"]["parameters"] for s in source if s["function"]["name"] == name), None)
         if schema is None or not isinstance(args, dict):
@@ -53,14 +59,28 @@ class Dispatcher:
         schema["additionalProperties"] = False
         try:
             Draft202012Validator(schema).validate(args)
-            if "date" in args:
-                date.fromisoformat(args["date"])
+            for key in ("date", "day", "month"):
+                if key in args and args[key] is not None:
+                    date.fromisoformat(args[key])
         except (ValidationError, ValueError, TypeError) as exc:
             raise InvalidArguments("Arguments invalides") from exc
         if any(isinstance(v, str) and len(v) > 1000 for v in args.values()):
             raise InvalidArguments("Argument trop long")
-        if name == "list_attendance":
-            return AttendanceService(self.repository, self.role, self.employee_id).list(include_history=False)
+        if name in ATTENDANCE_SCHEMAS:
+            service = AttendanceService(self.repository, self.role, self.employee_id)
+            if name == "list_attendance":
+                return service.list(include_history=False)
+            if name in {"get_attendance_timesheets", "get_attendance_exceptions"}:
+                projection = AttendanceProjection(service, args.get("period", "week"),
+                    date.fromisoformat(args["day"]) if args.get("day") else None, args.get("employee_id"))
+                return projection.timesheets() if name == "get_attendance_timesheets" else projection.exceptions()
+            if name == "get_attendance_corrections":
+                return service.correction_requests(args.get("employee_id"))
+            if name == "get_attendance_additional_hours":
+                return list_additional_hours(service, args.get("employee_id"))
+            if name == "get_attendance_month_status":
+                return month_status(service, date.fromisoformat(args["month"]))
+            return prepare_action(service, args["operation"], args["arguments"])
         if exchange:
             service = ExchangeService(self.repository, self.role, self.employee_id)
             command = {"list_shift_exchanges": service.list, "get_shift_exchange_options": service.options,
@@ -80,6 +100,6 @@ class Dispatcher:
 
     def execute_json(self, name, args):
         try:
-            return json.dumps(self.execute(name, args), ensure_ascii=False)
+            return json.dumps(self.execute(name, args), ensure_ascii=False, default=str)
         except (AccessDenied, InvalidArguments, ExchangeError, AttendanceError) as exc:
             return json.dumps({"succes": False, "erreur": str(exc)}, ensure_ascii=False)

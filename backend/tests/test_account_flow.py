@@ -1,9 +1,11 @@
 """Account API checks without a running PostgreSQL service."""
 
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -49,6 +51,38 @@ def account_api(monkeypatch):
 
 def sign_in(client, username, password):
     return client.post("/api/auth/login", json={"username": username, "password": password})
+
+
+def test_manager_can_replace_and_remove_private_employee_photo(account_api):
+    sessions, _ = account_api
+    with sessions.begin() as db:
+        create_user(db, "alice", "alice-password-123", "employee", 1)
+    path = "/api/employees/1/photo"
+    headers = {"X-PharmAssist": "1"}
+    png = {"Content-Type": "image/png"}
+    with TestClient(app, headers=headers) as boss, TestClient(app, headers=headers) as employee:
+        assert sign_in(boss, "manager", "manager-password-123").status_code == 200
+        assert sign_in(employee, "alice", "alice-password-123").status_code == 200
+        assert boss.get(path).status_code == 404
+        assert employee.get(path).status_code == 403
+        assert employee.put(path, content=b"invalid", headers=png).status_code == 403
+        assert boss.put(path, content=b"<svg/>", headers=png).status_code == 422
+        for color in ("red", "green"):
+            upload = BytesIO()
+            Image.new("RGB", (600, 400), color).save(upload, format="PNG")
+            assert boss.put(path, content=upload.getvalue(), headers=png).status_code == 200
+            photo = boss.get(path)
+            assert photo.headers["content-type"] == "image/jpeg"
+            assert photo.headers["cache-control"] == "no-store"
+            with Image.open(BytesIO(photo.content)) as image:
+                r, g, b = image.getpixel((0, 0))
+                assert image.width <= 480
+                assert r > g + b if color == "red" else g > r + b
+        assert boss.get("/api/employees").json()[0]["has_photo"]
+        assert employee.delete(path).status_code == 403
+        assert boss.delete(path).status_code == 200
+        assert not boss.get("/api/employees").json()[0]["has_photo"]
+        assert boss.get(path).status_code == 404
 
 
 def test_employee_creation_login_change_and_manager_reset(account_api):

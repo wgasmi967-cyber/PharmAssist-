@@ -69,6 +69,7 @@ class ExchangeDecision(StrictModel):
 
 
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+PositiveId = Annotated[int, Field(gt=0, strict=True)]
 
 
 class AttendanceEvent(StrictModel):
@@ -86,10 +87,80 @@ class AttendanceCorrection(AttendanceReason):
     clock_out_at: AwareDatetime
 
 
+class AttendanceManualRegistration(AttendanceCorrection):
+    employee_id: int = Field(gt=0, strict=True)
+
+
 class AttendanceReport(AttendanceReason):
     record_id: int | None = Field(default=None, gt=0, strict=True)
     day: date | None = None
     planned_shift: Literal["matin", "apres_midi"] | None = None
+
+
+class AttendanceProposal(AttendanceReport):
+    kind: Literal["missing_start", "missing_finish", "incorrect_times"]
+    clock_in_at: AwareDatetime | None = None
+    clock_out_at: AwareDatetime
+
+
+class AttendanceMissingOccurrenceCorrection(AttendanceCorrection):
+    employee_id: int = Field(gt=0, strict=True)
+    day: date
+    planned_shift: Literal["matin", "apres_midi"]
+    kind: Literal["missing_start"] = "missing_start"
+
+
+class AttendanceAdditionalDecision(AttendanceReason):
+    employee_id: int = Field(gt=0, strict=True)
+    day: date
+    approved_seconds: int = Field(ge=0, strict=True)
+
+
+class AttendanceMonthValidationRequest(StrictModel):
+    employee_ids: list[PositiveId] = Field(min_length=1)
+
+
+class AttendanceQuery(StrictModel):
+    period: Literal["day", "week", "month"] = "week"
+    day: date | None = None
+    employee_id: int | None = Field(default=None, gt=0, strict=True)
+
+
+class AttendanceEmployeeQuery(StrictModel):
+    employee_id: int | None = Field(default=None, gt=0, strict=True)
+
+
+class AttendanceMonthQuery(StrictModel):
+    month: date
+
+
+class AttendanceRecordCorrectionAction(AttendanceCorrection):
+    record_id: int = Field(gt=0, strict=True)
+
+
+class AttendanceRecordValidationAction(StrictModel):
+    record_ids: list[PositiveId] = Field(min_length=1, max_length=100)
+
+
+class AttendanceCorrectionDecisionAction(AttendanceReason):
+    proposal_id: int = Field(gt=0, strict=True)
+    approve: bool = Field(strict=True)
+
+
+class AttendanceMonthValidationAction(AttendanceMonthQuery):
+    employee_ids: list[PositiveId] = Field(min_length=1, max_length=100)
+
+
+class AttendanceMonthReopenAction(AttendanceMonthQuery, AttendanceReason):
+    pass
+
+
+class AttendancePreparedAction(StrictModel):
+    operation: Literal[
+        "correct_record", "correct_missing", "validate_records", "validate_normal",
+        "decide_correction", "decide_additional_hours", "validate_month", "close_month", "reopen_month",
+    ]
+    arguments: dict
 
 
 class AbsenceKey(StrictModel):
@@ -122,6 +193,7 @@ class EmployeeResponse(BaseModel):
     heures_semaine: int
     jours_conge_restants: int
     disponibilites: list[str]
+    has_photo: bool = False
 
 
 class DashboardResponse(BaseModel):

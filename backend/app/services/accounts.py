@@ -1,5 +1,6 @@
 """Manager-controlled employee account provisioning and password recovery."""
 
+import logging
 import secrets
 import smtplib
 from datetime import datetime, timedelta, timezone
@@ -14,6 +15,8 @@ from app.models.entities import Employee, LoginSession, User
 from app.repositories.store import StoreRepository
 from app.services import account_mail
 from app.services.audit import record
+
+logger = logging.getLogger(__name__)
 
 
 def account_summary(employee, user):
@@ -91,7 +94,9 @@ def deliver(db, user, action):
     record(db, action, {"user_id": user.id, "employee_id": user.employee_id})
     try:
         account_mail.send_temporary_password(user.email, user.username, password)
-    except (OSError, smtplib.SMTPException, ValueError):
+    except (OSError, smtplib.SMTPException, ValueError) as exc:
+        logger.error("Employee credential delivery failed employee_id=%s action=%s error_type=%s",
+                     user.employee_id, action, type(exc).__name__)
         record(db, "employee_credentials_delivery_failed", {"user_id": user.id, "employee_id": user.employee_id})
         return False
     return True

@@ -223,7 +223,9 @@ class ToolBoundaryUnitTests(unittest.TestCase):
         self.assertEqual(
             {schema["function"]["name"] for schema in dispatcher.schemas},
             {"get_employee_schedule", "get_notifications", "create_absence", "list_shift_exchanges",
-             "get_shift_exchange_options", "create_shift_exchange", "list_attendance"},
+             "get_shift_exchange_options", "create_shift_exchange", "list_attendance",
+             "get_attendance_timesheets", "get_attendance_exceptions", "get_attendance_corrections",
+             "get_attendance_additional_hours"},
         )
         with self.assertRaises(AccessDenied):
             dispatcher.execute("get_planning", {})

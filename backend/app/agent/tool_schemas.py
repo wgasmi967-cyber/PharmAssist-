@@ -1,5 +1,8 @@
 """JSON schemas exposed to the agent."""
-from app.schemas.requests import CreateExchange, StrictModel
+from app.schemas.requests import (
+    AttendanceEmployeeQuery, AttendanceMonthQuery, AttendancePreparedAction, AttendanceQuery,
+    CreateExchange, StrictModel,
+)
 
 
 def tool_schema(name, description, model=StrictModel):
@@ -16,6 +19,25 @@ EXCHANGE_SCHEMAS = {
 ATTENDANCE_SCHEMA = tool_schema(
     "list_attendance", "Consulte la présence et les écarts autorisés. Les arrivées et départs se pointent par QR.",
 )
+ATTENDANCE_SCHEMAS = {
+    "list_attendance": ATTENDANCE_SCHEMA,
+    "get_attendance_timesheets": tool_schema("get_attendance_timesheets",
+        "Consulte les durées réelles, prévues, absences et heures additionnelles sur un jour, une semaine ou un mois.",
+        AttendanceQuery),
+    "get_attendance_exceptions": tool_schema("get_attendance_exceptions",
+        "Liste les pointages à vérifier et les shifts attendus sans pointage.", AttendanceQuery),
+    "get_attendance_corrections": tool_schema("get_attendance_corrections",
+        "Consulte les demandes de correction et leurs statuts.", AttendanceEmployeeQuery),
+    "get_attendance_additional_hours": tool_schema("get_attendance_additional_hours",
+        "Consulte les décisions sur les durées supplémentaires; aucune classification légale automatique.",
+        AttendanceEmployeeQuery),
+    "get_attendance_month_status": tool_schema("get_attendance_month_status",
+        "Consulte les validations et problèmes bloquant la clôture d'un mois.", AttendanceMonthQuery),
+    "prepare_attendance_action": tool_schema("prepare_attendance_action",
+        "Prépare une action sensible sans l'exécuter. Fournir horaires réels et motif exacts. "
+        "Le manager confirme ensuite via le backend avec l'identifiant de l'action. "
+        "Ne jamais inventer une heure ou un motif.", AttendancePreparedAction),
+}
 
 
 TOOLS_SCHEMA = [

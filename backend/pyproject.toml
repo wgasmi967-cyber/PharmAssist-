@@ -10,7 +10,7 @@ dependencies = [
   "fastapi>=0.121,<1", "uvicorn[standard]>=0.34,<1", "pydantic-settings>=2.7,<3",
   "sqlalchemy>=2.0,<3", "psycopg[binary]>=3.2,<4", "alembic>=1.14,<2",
   "pwdlib[argon2]>=0.2,<1", "huggingface-hub>=0.29,<2", "openai>=1.51,<3",
-  "reportlab>=4.3,<5",
+  "reportlab>=4.3,<5", "Pillow>=9.1",
   "jsonschema>=4.23,<5"
 ]
 
