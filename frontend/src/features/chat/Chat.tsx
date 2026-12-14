@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { useLocation } from 'react-router-dom';
 import { api } from '../../services/api';
-import { useAction } from '../../hooks/useAction';
+import { useAction, invalidateActionQueries } from '../../hooks/useAction';
 import type { ChatMessage, Identity, ToolAction } from '../../types/domain';
 import { Feedback, LoadState } from '../../components/ui';
+import type { PreparedAction } from '../attendance/types';
+import { actionLabels, displayTime } from '../attendance/types';
 
 const managerQuestions = [
   ['Remplacement urgent', 'Marie est absente demain matin, qui peut la remplacer ?'],
@@ -26,19 +29,42 @@ const employeeQuestions = [
 
 export function Chat({ user, embedded = false, contextualActions = [] }: { user: Identity; embedded?: boolean; contextualActions?: { label: string; message: string }[] }) {
   const cache = useQueryClient();
+  const location = useLocation();
   const [message, setMessage] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
   const status = useQuery({ queryKey: ['chat-status'], queryFn: () => api<{ configured: boolean; model: string }>('/chat/status') });
   const history = useQuery({ queryKey: ['chat-history'], queryFn: () => api<ChatMessage[]>('/chat/history') });
   const action = useAction();
-  const send = useMutation({ mutationFn: (value: string) => api<{ response: string; actions: ToolAction[] }>('/chat', 'POST', { message: value }), onSuccess: () => { setMessage(''); return cache.invalidateQueries(); } });
-  const busy = send.isPending || action.isPending;
+  const prepared = useQuery({ queryKey: ['attendance-prepared-actions'], enabled: user.role === 'manager',
+    queryFn: () => api<{ actions: PreparedAction[] }>('/attendance/actions') });
+  const confirmAttendance = useAction<{ succes: boolean; action: PreparedAction }>();
+  const send = useMutation({ mutationFn: (value: string) => api<{ response: string; actions: ToolAction[] }>('/chat', 'POST', { message: value }), onSuccess: result => {
+    setMessage('');
+    const paths: Record<string, string> = {
+      create_absence: '/absences', approve_absence: '/absences', reject_absence: '/absences',
+      modify_planning: '/planning', generate_planning: '/planning',
+      save_planning_as_reference: '/planning', apply_reference_planning: '/planning',
+      create_shift_exchange: '/exchanges', prepare_attendance_action: '/attendance/actions',
+    };
+    return Promise.all([
+      cache.invalidateQueries({ queryKey: ['chat-history'] }),
+      ...result.actions.filter(item => paths[item.outil] && item.resultat.succes !== false && !item.resultat.erreur)
+        .map(item => invalidateActionQueries(cache, paths[item.outil])),
+    ]);
+  } });
+  const pendingActions = prepared.data?.actions ?? [];
+  const busy = send.isPending || action.isPending || confirmAttendance.isPending;
   const unavailable = !status.data?.configured;
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [history.data, send.isPending]);
+
+  useEffect(() => {
+    const prompt = new URLSearchParams(location.search).get('prompt');
+    if (prompt) setMessage(prompt);
+  }, [location.search]);
 
   const submitMessage = () => {
     const value = message.trim();
@@ -81,11 +107,31 @@ export function Chat({ user, embedded = false, contextualActions = [] }: { user:
             : <div className="assistant-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]}>{item.content}</ReactMarkdown></div>}
         </article>)}
         {send.data?.actions.length ? <details className="chat-actions">
-          <summary>Actions effectuées ({send.data.actions.length})</summary>
+          <summary>Outils utilisés ({send.data.actions.length})</summary>
           {send.data.actions.map((result, index) => <p key={`${result.outil}-${index}`} className={result.resultat.succes === false || result.resultat.erreur ? 'error' : 'success'}>
-            <strong>{result.outil.replaceAll('_', ' ')}</strong> : {result.resultat.message || result.resultat.erreur || 'Résultat consulté'}
+            <strong>{result.outil.replaceAll('_', ' ')}</strong> : {result.resultat.erreur || (result.outil === 'prepare_attendance_action'
+              ? 'Action préparée, confirmation requise' : result.resultat.message || 'Résultat reçu')}
           </p>)}
         </details> : null}
+        {user.role === 'manager' && !!pendingActions.length && <section className="attendance-ai-actions" aria-label="Actions de pointage à confirmer">
+          <h2>Actions de pointage à confirmer</h2>
+          <p>Préparées par l'agent. Vérifiez chaque cible et chaque valeur avant exécution.</p>
+          {pendingActions.map(item => <article className="attendance-ai-action" key={item.id}>
+            <h3>{actionLabels[item.operation] ?? item.operation}</h3>
+            <p>Expire le {displayTime(item.expires_at)}</p>
+            <dl>{Object.entries(item.arguments).map(([key, value]) => <div key={key}>
+              <dt>{key}</dt><dd>{Array.isArray(value) ? value.join(', ') : typeof value === 'object' ? JSON.stringify(value) : String(value)}</dd>
+            </div>)}</dl>
+            <button type="button" className="primary" disabled={busy} onClick={() => confirmAttendance.mutate({
+              path: `/attendance/actions/${item.id}/confirm`,
+            })}>Confirmer cette action</button>
+          </article>)}
+        </section>}
+        {confirmAttendance.data?.action.result && <div className="notice" role="status">
+          <strong>Résultat confirmé par le backend</strong>
+          <p>{actionLabels[confirmAttendance.data.action.operation] ?? confirmAttendance.data.action.operation}</p>
+          <pre>{JSON.stringify(confirmAttendance.data.action.result, null, 2)}</pre>
+        </div>}
       </div>
       {confirmReset && <div className="chat-reset-confirm" role="alert">
         <p>Cette action remplace le planning, les absences, les soldes, les notifications et l’historique par les données initiales du prototype.</p>
@@ -98,7 +144,7 @@ export function Chat({ user, embedded = false, contextualActions = [] }: { user:
         <span className="chat-thinking-pill" aria-hidden="true" />
         L’assistant prépare sa réponse…
       </p>}
-      <Feedback error={send.error || action.error} pending={action.isPending} />
+      <Feedback error={send.error || action.error || confirmAttendance.error || prepared.error} pending={action.isPending || confirmAttendance.isPending} />
       <form className="chat-composer" onSubmit={event => { event.preventDefault(); submitMessage(); }}>
         <label className="visually-hidden" htmlFor="chat-message">Votre message</label>
         <textarea

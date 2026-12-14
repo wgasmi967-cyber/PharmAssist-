@@ -3,10 +3,11 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const file = body instanceof Blob ? body : null;
   const response = await fetch(`/api${path}`, {
     method, credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', 'X-PharmAssist': '1' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: { 'Content-Type': file?.type || 'application/json', 'X-PharmAssist': '1' },
+    body: file ?? (body === undefined ? undefined : JSON.stringify(body)),
   });
   if (!response.ok) {
     if (response.status === 401 && path !== '/auth/login' && path !== '/auth/me') {

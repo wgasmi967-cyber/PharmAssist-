@@ -12,6 +12,7 @@ class PlanningService(Service):
         return {"planning": planning}
 
     def handle_modify_planning(self, employe: str, jour: str, shift: str, action: str) -> dict:
+        self.repository.lock()
         emp_info = next((e for e in self.employees if e["nom"].lower() == employe.lower()), None)
         if not emp_info:
             return {"succes": False, "erreur": f"Employé '{employe}' introuvable. Disponibles: {[e['nom'] for e in self.employees]}"}
@@ -64,6 +65,8 @@ class PlanningService(Service):
         return {"succes": False, "erreur": "Action invalide"}
 
     def handle_generate_planning(self, remplacer_existant: bool) -> dict:
+        if remplacer_existant:
+            self.repository.lock()
         jours = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"]
         pde = [e for e in self.employees if e["qualifie"]]
         preparateurs = [e for e in self.employees if not e["qualifie"]]
@@ -125,6 +128,7 @@ class PlanningService(Service):
         Sauvegarde le planning courant comme planning de référence.
         Ce planning servira de base pour les semaines récurrentes.
         """
+        self.repository.lock()
         store = self.repository.load_store()
         store["planning_reference"] = deepcopy(store["planning"])
         self.repository.log_action(store, "save_planning_reference", {
@@ -143,6 +147,7 @@ class PlanningService(Service):
         Applique le planning de référence à la semaine courante.
         C'est l'équivalent de 'copier la semaine dernière'.
         """
+        self.repository.lock()
         store = self.repository.load_store()
 
         if not store.get("planning_reference"):

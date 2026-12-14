@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, test, vi } from 'vitest';
 import { Chat } from './Chat';
 import type { Identity } from '../../types/domain';
@@ -11,7 +12,7 @@ const manager: Identity = { username: 'manager', role: 'manager', employee: null
 
 function renderChat() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <Chat user={manager} />
+    <MemoryRouter><Chat user={manager} /></MemoryRouter>
   </QueryClientProvider>);
 }
 
@@ -63,4 +64,29 @@ test('sends on Enter and retains the message until the request succeeds', async 
     body: JSON.stringify({ message: 'Question de test' }),
   })));
   expect(await screen.findByText('Réponse de test')).toBeInTheDocument();
+});
+
+test('shows exact prepared attendance action and confirms through backend endpoint', async () => {
+  let pending = true;
+  const prepared = { id: 'action-1', operation: 'validate_records', arguments: { record_ids: [7, 8] },
+    expires_at: '2099-01-01T12:00:00Z', created_at: '2099-01-01T11:50:00Z', executed_at: null, result: null };
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith('/chat/status')) return Response.json({ configured: true, model: 'test-model' });
+    if (url.endsWith('/chat/history')) return Response.json([]);
+    if (url.endsWith('/attendance/actions') && init?.method === 'GET') return Response.json({ actions: pending ? [prepared] : [] });
+    if (url.endsWith('/attendance/actions/action-1/confirm') && init?.method === 'POST') {
+      pending = false;
+      return Response.json({ succes: true, action: { ...prepared, executed_at: '2099-01-01T11:51:00Z',
+        result: { succes: true, validated_ids: [7, 8] } } });
+    }
+    return Response.json({});
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  renderChat();
+  expect(await screen.findByText('7, 8')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Confirmer cette action' }));
+  expect(await screen.findByText('Résultat confirmé par le backend')).toBeInTheDocument();
+  expect(fetchMock.mock.calls.filter(([url, init]) => String(url).endsWith('/attendance/actions/action-1/confirm')
+    && init?.method === 'POST')).toHaveLength(1);
 });

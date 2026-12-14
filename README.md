@@ -43,7 +43,7 @@ Set-Location backend
 .venv/Scripts/alembic.exe current
 ```
 
-Back up an existing database before migrating it. The revision should now be `0007 (head)`. Existing employee passwords remain valid. Unused invitation links and Google connections stop working. Accounts still waiting for activation need a manager password reset. For a **new, empty** database only, import the sample data and create the first manager:
+Back up an existing database before migrating it. The revision should now be `0013 (head)`. Existing employee passwords remain valid. Unused invitation links and Google connections stop working. Accounts still waiting for activation need a manager password reset. For a **new, empty** database only, import the sample data and create the first manager:
 
 ```powershell
 .venv/Scripts/python.exe -m app.db.seed
@@ -66,6 +66,12 @@ npm.cmd run dev
 ```
 
 Open **http://127.0.0.1:5173**. Vite proxies `/api` to port 8000. Set `ALLOWED_ORIGIN=http://127.0.0.1:5173` in `.env` to match that browser address. API documentation: **http://127.0.0.1:8000/docs**. Unsafe API requests require header `X-PharmAssist: 1` and an authenticated cookie. Login itself requires the header but not a cookie. Swagger's default requests do not automatically add this header.
+
+## Workspace and photos
+
+Open **Employés → Annuaire** and select a person to add, replace, or remove their portrait. The manager can upload a still JPEG, PNG, or WebP up to 5 MB and 16 megapixels. Portraits are stored privately in PostgreSQL.
+
+To show real pharmacy photos, put `pharmacy-dashboard.jpg` (landscape) and `pharmacy-login.jpg` (portrait) in `frontend/assets/` before building the frontend. JPEG, PNG, and WebP extensions are accepted. Supply photos you have permission to publish because login artwork is publicly accessible.
 
 ## Employee account email
 
@@ -146,3 +152,7 @@ For browser workflow tests, use a **disposable** database: the test calls the ex
 CI configuration lives in `.github/workflows/ci.yml`. GitHub discovers it when `Pharm_assit` is the repository root. If the parent workspace is the Git repository, place that workflow in its root `.github/workflows`; no files were created there because the migration scope forbids it. Workflow supports either checkout layout. It tests PostgreSQL/API, frontend lint/types/components/build, and the real browser leave workflow; it does not deploy.
 
 Deployment configuration and limits: [deployment notes](docs/deployment.md).
+
+## Request performance
+
+See [performance changes and validation](docs/request-performance.md) for query budgets, write locking, request timing logs, and measured Supabase results.

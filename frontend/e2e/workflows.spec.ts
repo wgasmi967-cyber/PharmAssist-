@@ -10,7 +10,7 @@ test('real backend: manager approves employee leave and employee balance changes
   await managerPage.getByLabel('Identifiant ou email', { exact: true }).fill('e2e-manager');
   await managerPage.getByLabel('Mot de passe', { exact: true }).fill(password);
   await managerPage.getByRole('button', { name: 'Se connecter' }).click();
-  await expect(managerPage.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible();
+  await expect(managerPage.getByRole('heading', { name: 'PharmAssist — Tableau de bord RH' })).toBeVisible();
   // The workflow uses a disposable database and restores its prototype fixture.
   const reset = await managerPage.request.post('/api/reset', { headers: { 'X-PharmAssist': '1' } });
   expect(reset.ok()).toBeTruthy();
@@ -22,7 +22,7 @@ test('real backend: manager approves employee leave and employee balance changes
   await employeePage.getByLabel('Date', { exact: true }).fill('2025-03-21');
   await employeePage.getByRole('button', { name: 'Créer la demande' }).click();
   await expect(employeePage.getByRole('status').filter({ hasText: 'Demande créée' })).toBeVisible();
-  await managerPage.getByRole('link', { name: 'Employés', exact: true }).click();
+  await managerPage.getByRole('link', { name: 'Absences et congés', exact: true }).click();
   const request = managerPage.locator('article').filter({ hasText: 'Marie Leroy' }).filter({ hasText: '2025-03-21' });
   await request.getByRole('button', { name: 'Approuver' }).click();
   await expect(managerPage.getByRole('status').filter({ hasText: 'approuvée' })).toBeVisible();

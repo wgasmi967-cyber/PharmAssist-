@@ -9,6 +9,8 @@ class EmployeesService(Service):
         Retourne uniquement les shifts d'un employé pour la semaine.
         Utilisé par la vue employé — ne retourne PAS le planning complet.
         """
+        if hasattr(self.repository, "employee_schedule"):
+            return self.repository.employee_schedule(employe)
         emp_info = next((e for e in self.employees if e["nom"].lower() == employe.lower()), None)
         if not emp_info:
             return {"succes": False, "erreur": f"Employé '{employe}' introuvable"}
@@ -43,6 +45,8 @@ class EmployeesService(Service):
         }
 
     def handle_get_notifications(self, employe: str) -> dict:
+        if hasattr(self.repository, "employee_notifications"):
+            return self.repository.employee_notifications(employe)
         emp_info = next((e for e in self.employees if e["nom"].lower() == employe.lower()), None)
         if not emp_info:
             return {"succes": False, "erreur": f"Employé '{employe}' introuvable"}

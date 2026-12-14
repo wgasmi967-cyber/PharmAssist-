@@ -91,24 +91,37 @@ def mark(repo, store, row, status, instant, reason=None):
         repo.add_notification(store, name, f"Échange de créneaux n°{row.id} : {STATUS_FR[status]}.")
 
 
+def stale_reason(repo, store, row, instant):
+    if instant >= row.expires_at:
+        return "expired", "Le premier cr?neau a commencé."
+    if row.snapshots != {key: snapshot(store["planning"], key) for key in (row.offered, row.requested)}:
+        return "invalidated", "Une affectation ou un horaire a changé."
+    _, errors = simulate(repo, store, *names_for(repo, row), row.offered, row.requested)
+    return ("invalidated", " ".join(errors)) if errors else None
+
+
 def refresh_exchanges(repo, store, instant=None):
-    """Close stale requests when planning/absence changes or exchanges are accessed."""
+    """Apply lifecycle transitions only inside a locked mutation."""
     instant = instant or now()
     changed = False
     for row in active(repo):
-        reason = None
-        if instant >= row.expires_at:
-            mark(repo, store, row, "expired", instant, "Le premier créneau a commencé.")
-        elif row.snapshots != {key: snapshot(store["planning"], key) for key in (row.offered, row.requested)}:
-            mark(repo, store, row, "invalidated", instant, "Une affectation ou un horaire a changé.")
-        else:
-            _, errors = simulate(repo, store, *names_for(repo, row), row.offered, row.requested)
-            if not errors:
-                continue
-            reason = " ".join(errors)
-            mark(repo, store, row, "invalidated", instant, reason)
-        changed = True
+        result = stale_reason(repo, store, row, instant)
+        if result:
+            mark(repo, store, row, result[0], instant, result[1])
+            changed = True
     return changed
+
+
+def refresh_for_read(repo, instant):
+    rows = active(repo)
+    if not rows:
+        return
+    store = repo.load_store()
+    if any(stale_reason(repo, store, row, instant) for row in rows):
+        repo.lock()
+        store = repo.load_store()
+        if refresh_exchanges(repo, store, instant):
+            repo.save_store(store)
 
 
 class ExchangeService:
@@ -145,10 +158,8 @@ class ExchangeService:
     def list(self):
         if self.role != "manager" and not self.employee_id:
             raise ExchangeError(403, "Compte employé requis.")
-        store = self.repo.load_store()
         instant = now()
-        if refresh_exchanges(self.repo, store, instant):
-            self.repo.save_store(store)
+        refresh_for_read(self.repo, instant)
         query = select(ShiftExchange).order_by(ShiftExchange.id.desc())
         if self.role != "manager":
             query = query.where(or_(ShiftExchange.requester_id == self.employee_id,
@@ -159,9 +170,8 @@ class ExchangeService:
         if self.role != "employee" or not self.employee_id:
             raise ExchangeError(403, "Compte employé requis.")
         instant = now()
+        refresh_for_read(self.repo, instant)
         store = self.repo.load_store()
-        if refresh_exchanges(self.repo, store, instant):
-            self.repo.save_store(store)
         reserved = {key for row in active(self.repo) for key in (row.offered, row.requested)}
         employees = {e.nom: e for e in self.repo.db.scalars(
             select(Employee).join(User, User.employee_id == Employee.id).where(User.role == "employee"))}
@@ -172,6 +182,7 @@ class ExchangeService:
         ]}
 
     def create(self, recipient_id, offered, requested, reason=""):
+        self.repo.lock()
         if self.role != "employee" or not self.employee_id:
             raise ExchangeError(403, "Seul un employé peut demander un échange.")
         if recipient_id == self.employee_id or offered == requested:
@@ -208,6 +219,7 @@ class ExchangeService:
         return {"succes": True, "exchange": self.view(row)}
 
     def decide(self, exchange_id, action, reason=""):
+        self.repo.lock()
         instant = now()
         store = self.repo.load_store()
         row = self.repo.db.get(ShiftExchange, exchange_id)

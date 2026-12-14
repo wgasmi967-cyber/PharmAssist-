@@ -46,6 +46,7 @@ class StoreHelpers:
 
     def mark_notifications_read(self, nom: str):
         """Marque toutes les notifications d'un employé comme lues."""
+        self.lock()
         store = self.load_store()
         for n in store["notifications"]:
             if n["destinataire"] == nom or n["destinataire"] == "TOUS":
@@ -58,5 +59,4 @@ class StoreHelpers:
             "action": action,
             "details": details
         })
-        self.save_store(store)
 

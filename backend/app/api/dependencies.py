@@ -7,7 +7,7 @@ from app.services.dispatch import Dispatcher, AccessDenied, InvalidArguments
 
 def repository(db=Depends(get_db, scope="function"), user=Depends(authenticate)):
     db.info["actor"] = {"id": user.id, "username": user.username, "role": user.role, "source": "rest"}
-    return StoreRepository(db).lock()
+    return StoreRepository(db)
 
 
 def dispatcher(user=Depends(authenticate), repo=Depends(repository)):

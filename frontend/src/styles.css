@@ -284,13 +284,6 @@ button.primary:hover { background: linear-gradient(135deg, var(--accent-bright),
 .recharts-text { fill: var(--muted); }
 .recharts-cartesian-grid line { stroke: var(--border); }
 .recharts-default-tooltip { border: 1px solid var(--border) !important; border-radius: 8px; background: var(--surface) !important; color: var(--text) !important; }
-.hours-gauge { max-width: 340px; margin: .3rem auto 0; }
-.hours-gauge svg { display: block; width: 100%; overflow: visible; }
-.gauge-track, .gauge-value { fill: none; stroke-width: 14; stroke-linecap: round; }
-.gauge-track { stroke: var(--border); }
-.gauge-value { stroke: var(--accent); }
-.gauge-number { fill: var(--accent); font: 700 27px "Cormorant Garamond", Georgia, serif; text-anchor: middle; }
-.gauge-caption { fill: var(--muted); font: 600 12px Nunito, sans-serif; text-anchor: middle; }
 .hours { color: var(--accent); font-family: "Cormorant Garamond", Georgia, serif; font-weight: 700; }
 .hours span { color: var(--muted); }
 progress { accent-color: var(--accent); }
@@ -307,9 +300,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .notice.orange { border-left-color: var(--warning); background: color-mix(in srgb, var(--warning) 8%, var(--surface)); }
 .notice.vert { border-left-color: var(--accent); background: var(--soft); }
 .notice.read { opacity: .58; }
-.dashboard-overview { align-items: start; }
-.compliance-counts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.compliance-counts .metric span { color: var(--muted); }
 .compliance-rule { padding: 0 1rem; }
 .compliance-rule summary { min-height: 52px; padding: .7rem 0; cursor: pointer; }
 .compliance-rule summary strong { margin-right: .65rem; }
@@ -326,6 +316,31 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .attendance-qr { margin-top: 1rem; }
 .attendance-qr img { display: block; max-width: 100%; height: auto; background: white; padding: .75rem; }
 .attendance-qr p { margin-top: .75rem; }
+.attendance-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.25rem; }
+.attendance-tabs button[aria-current="page"] { border-color: var(--accent); background: var(--soft); color: var(--accent); }
+.attendance-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .75rem; align-items: end; margin-bottom: 1rem; }
+.attendance-controls label { min-width: 0; }
+.attendance-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 1rem; margin-top: 1.25rem; }
+.attendance-tools details, .attendance-sheet-detail, .attendance-snapshot, .attendance-ai-action { border: 1px solid var(--border); border-radius: .65rem; padding: 1rem; }
+.attendance-tools summary, .attendance-snapshot summary, .attendance-sheet-detail summary { cursor: pointer; font-weight: 650; }
+.attendance-tools form { margin-top: 1rem; }
+.attendance-inline-check { display: flex; align-items: center; gap: .6rem; width: fit-content; margin-bottom: .7rem; }
+.attendance-inline-check input { width: auto; min-height: 0; }
+.attendance-sheet-detail { margin-top: 1.5rem; overflow-wrap: anywhere; }
+.attendance-sheet-detail > .card { margin: 1rem 0 0; }
+.attendance-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: .65rem; margin: 1rem 0; }
+.attendance-facts div { display: block; padding: .7rem; background: var(--bg); border-radius: .5rem; }
+.attendance-facts dt { margin-bottom: .25rem; }
+.attendance-facts dd { font-weight: 650; }
+.attendance-snapshot { margin-top: .75rem; }
+.attendance-snapshot p { overflow-wrap: anywhere; margin: .6rem 0 0; }
+.attendance-ai-actions { margin: 1.25rem 0; }
+.attendance-ai-action { margin: .7rem 0; background: var(--surface); }
+.attendance-ai-action h3 { margin-bottom: .25rem; }
+.attendance-ai-action dl { display: grid; gap: .4rem; margin: .75rem 0; }
+.attendance-ai-action dl div { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 3fr); gap: .75rem; }
+.attendance-ai-action dd { white-space: pre-wrap; }
+.attendance-ai-actions pre { overflow-x: auto; font-size: .8rem; }
 .user-bubble { border: 1px solid color-mix(in srgb, var(--blue) 20%, var(--border)); background: color-mix(in srgb, var(--blue) 8%, var(--surface)); }
 .chat-composer textarea { background: transparent; }
 .chat-suggestions button:hover { border-color: var(--accent); }

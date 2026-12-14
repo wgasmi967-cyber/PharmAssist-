@@ -152,6 +152,7 @@ class AttendanceService:
         ensure_unclosed_interval(self, start, end)
 
     def challenge(self):
+        self.repo.lock()
         self.require_manager()
         instant = now()
         expires = instant + QR_LIFETIME
@@ -232,6 +233,7 @@ class AttendanceService:
         return planned_review(rows, instant, published, snapshots)
 
     def event(self, token, event, record_id):
+        self.repo.lock()
         self.require_employee()
         instant = now()
         hashed = digest(token)
@@ -345,6 +347,7 @@ class AttendanceService:
                             for row in rows]}
 
     def report(self, reason, record_id=None, day=None, planned_shift=None):
+        self.repo.lock()
         self.require_employee()
         instant = now()
         today = local_date(instant)
@@ -382,6 +385,7 @@ class AttendanceService:
         return {"succes": True, "attendance": self.view(row, instant)}
 
     def register_manual(self, employee_id, clock_in_at, clock_out_at, reason):
+        self.repo.lock()
         self.require_manager()
         if not reason or not (1 <= len(reason.strip()) <= 1000):
             raise AttendanceError(422, "Saisissez un motif de pointage.")
@@ -406,6 +410,7 @@ class AttendanceService:
         return {"succes": True, "attendance": self.view(row, instant)}
 
     def correct(self, row_id, clock_in_at, clock_out_at, reason):
+        self.repo.lock()
         self.require_manager()
         row = self.get(row_id)
         if row.validated_at:
@@ -417,6 +422,7 @@ class AttendanceService:
         return {"succes": True, "attendance": self.view(row, instant)}
 
     def correct_missing_occurrence(self, employee_id, day, planned_shift, clock_in_at, clock_out_at, reason):
+        self.repo.lock()
         self.require_manager()
         reason = correction_reason(reason)
         instant = now()
@@ -516,6 +522,7 @@ class AttendanceService:
         raise AttendanceError(409, "L’état du pointage ne correspond pas au type de correction.")
 
     def propose_correction(self, kind, clock_in_at, clock_out_at, reason, record_id=None, day=None, planned_shift=None):
+        self.repo.lock()
         self.require_employee()
         reason = correction_reason(reason)
         instant = now()
@@ -583,6 +590,7 @@ class AttendanceService:
         return row
 
     def decide_correction(self, proposal_id, *, approve, reason):
+        self.repo.lock()
         self.require_manager()
         reason = correction_reason(reason)
         proposal = self.db.get(AttendanceCorrectionProposal, proposal_id)
@@ -609,6 +617,7 @@ class AttendanceService:
         return {"succes": True, "proposal": correction_proposal_view(proposal), "attendance": attendance}
 
     def review(self, row_id, reopen=False, reason=None):
+        self.repo.lock()
         self.require_manager()
         row = self.get(row_id)
         self.require_open_interval(row.clock_in_at or row.planned_start,

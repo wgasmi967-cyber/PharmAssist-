@@ -68,6 +68,7 @@ def additional_hours_view(service, decision):
 
 
 def decide_additional_hours(service, employee_id: int, day: date, approved_seconds: int, reason: str):
+    service.repo.lock()
     service.require_manager()
     ensure_unclosed_interval(service, LocalPeriod("day", day).start)
     if not reason.strip():
@@ -202,6 +203,7 @@ def month_status(service, month):
 
 
 def validate_normal(service, month):
+    service.repo.lock()
     service.require_manager()
     ensure_not_closed_month(service, month)
     projection = AttendanceProjection(service, "month", month, None)
@@ -215,6 +217,7 @@ def validate_normal(service, month):
 
 
 def validate_month(service, month, employee_ids):
+    service.repo.lock()
     service.require_manager()
     require_open_month(service, month)
     if not employee_ids or len(employee_ids) != len(set(employee_ids)):
@@ -241,6 +244,7 @@ def validate_month(service, month, employee_ids):
 
 
 def close_month(service, month):
+    service.repo.lock()
     service.require_manager()
     period = month_period(service, month)
     previous = latest_close(service, month)
@@ -279,6 +283,7 @@ def close_month(service, month):
 
 
 def reopen_month(service, month, reason):
+    service.repo.lock()
     service.require_manager()
     if not reason.strip():
         raise AttendanceError(422, "Motif requis.")
@@ -412,6 +417,7 @@ def action_view(row):
 
 
 def prepare_action(service, operation, arguments):
+    service.repo.lock()
     service.require_manager()
     try:
         payload = ACTION_MODELS[operation].model_validate(arguments)
@@ -441,6 +447,7 @@ def list_prepared_actions(service):
 
 
 def confirm_action(service, action_id):
+    service.repo.lock()
     service.require_manager()
     row = service.db.scalar(select(AttendanceActionProposal).where(
         AttendanceActionProposal.id == action_id).with_for_update())

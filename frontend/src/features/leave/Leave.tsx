@@ -6,7 +6,6 @@ import { api } from '../../services/api';
 import { useAction } from '../../hooks/useAction';
 import type { Employee, Absence } from '../../types/domain';
 import { Card, Feedback, LoadState } from '../../components/ui';
-import { EmployeeList } from '../employees/Team';
 
 const types = ['Maladie', 'Congé payé', 'Congé sans solde', 'Formation', 'Autre'] as const;
 const schema = z.object({ employe: z.string().min(1, 'Employé requis'), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date requise'), type_absence: z.enum(types) });
@@ -26,8 +25,13 @@ export function AbsenceList({ absences, manager = false }: { absences: Absence[]
   return <><Feedback error={action.error} pending={action.isPending} message={action.data?.message} />{absences.map(a => <article className="list-item" key={a.employe + a.date}><div><strong>{a.employe}</strong><p>{a.date} · {a.type}</p><span className="badge">{a.statut}</span>{a.remplacant && <p>Remplaçant : {a.remplacant}</p>}{a.motif_refus && <p>Motif : {a.motif_refus}</p>}</div>{manager && a.statut === 'En attente' && <div className="actions"><button disabled={action.isPending} onClick={() => action.mutate({ path: '/absences/approve', body: { employe: a.employe, date: a.date } })}>Approuver</button><button disabled={action.isPending} onClick={() => action.mutate({ path: '/absences/reject', body: { employe: a.employe, date: a.date } })}>Rejeter</button></div>}</article>)}</>;
 }
 export function Leave() {
-  const team = useQuery({ queryKey: ['employees'], queryFn: () => api<Employee[]>('/employees') });
   const leave = useQuery({ queryKey: ['absences'], queryFn: () => api<{ absences: Absence[] }>('/absences') });
-  if (!team.data || !leave.data) return <LoadState pending={team.isPending || leave.isPending} error={team.error || leave.error} />;
-  return <><h1>Gestion des employés</h1><Card title="Équipe actuelle"><EmployeeList employees={team.data} /><p className="note">Soldes de référence du prototype.</p></Card><Card title="Absences en attente"><AbsenceList manager absences={leave.data.absences.filter(a => a.statut === 'En attente')} /></Card></>;
+  if (!leave.data) return <LoadState pending={leave.isPending} error={leave.error} />;
+  const pending = leave.data.absences.filter(absence => absence.statut === 'En attente');
+  const history = leave.data.absences.filter(absence => absence.statut !== 'En attente');
+  return <>
+    <h1>Absences et congés</h1>
+    <Card title="Absences en attente"><AbsenceList manager absences={pending} /></Card>
+    <Card title="Historique des absences"><AbsenceList absences={history} /></Card>
+  </>;
 }

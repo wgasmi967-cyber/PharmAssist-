@@ -17,7 +17,7 @@ def prepare(database, monkeypatch):
     monkeypatch.setattr("app.services.exchange.now", lambda: datetime(2026, 11, 30, 6, tzinfo=timezone.utc))
     with database.begin() as db:
         create_user(db, "julie", "test-password-123", "employee", 5)
-        repo = StoreRepository(db)
+        repo = StoreRepository(db).lock()
         store = repo.load_store()
         store["planning"] = {"lundi": {
             "matin": ["Sophie Martin", "Marie Leroy"], "apres_midi": ["Sophie Martin", "Julie Bernard"],
@@ -52,7 +52,7 @@ def test_competition_expiry_and_changed_roster(database, monkeypatch):
     row = next(r.json()["exchange"] for r in results if r.status_code == 200)
     assert julie.post(f"/api/exchanges/{row['id']}/accept").status_code == 200
     with database.begin() as db:
-        repo = StoreRepository(db)
+        repo = StoreRepository(db).lock()
         store = repo.load_store()
         store["planning"]["lundi"]["matin"].append("Pierre Moreau")
         repo.save_store(store)
@@ -110,7 +110,7 @@ def test_absent_pharmacist_does_not_satisfy_swap_coverage(database, monkeypatch)
     marie, _, manager = prepare(database, monkeypatch)
     with database.begin() as db:
         create_user(db, "pierre", "test-password-123", "employee", 6)
-        repo = StoreRepository(db)
+        repo = StoreRepository(db).lock()
         store = repo.load_store()
         store["planning"]["lundi"]["apres_midi"].append("Pierre Moreau")
         store["absences"].append({"employe": "Sophie Martin", "date": "2026-11-30",

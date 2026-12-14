@@ -4,7 +4,7 @@ All callers own a transaction. The singleton lock spans load/mutate/save, so
 two requests cannot overwrite a leave deduction or a notification append.
 """
 import json
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, func
 from sqlalchemy.orm import Session
 from app.models.entities import State, Employee, Slot, Assignment, Absence, Notification, Action
 from app.repositories.helpers import StoreHelpers
@@ -15,11 +15,17 @@ class StoreRepository(StoreHelpers):
     def __init__(self, db: Session):
         self.db = db
         self._store = None
+        self._locked_transaction = None
 
     def lock(self):
+        if self._locked_transaction is self.db.get_transaction() and self._locked_transaction is not None:
+            return self
         state = self.db.scalar(select(State).where(State.id == 1).with_for_update())
         if state is None or not state.imported:
             raise RuntimeError("Database not seeded; run python -m app.db.seed")
+        self._locked_transaction = self.db.get_transaction()
+        self._store = None
+        self.db.expire_all()
         return self
 
     def metadata(self):
@@ -34,9 +40,13 @@ class StoreRepository(StoreHelpers):
 
     def planning(self, scope):
         result = {}
-        for slot in self.db.scalars(select(Slot).where(Slot.scope == scope).order_by(Slot.id)):
-            result.setdefault(slot.jour, {})[slot.shift] = list(self.db.scalars(
-                select(Assignment.label).where(Assignment.slot_id == slot.id).order_by(Assignment.position)))
+        rows = self.db.execute(select(Slot.jour, Slot.shift, Assignment.label)
+                               .outerjoin(Assignment, Assignment.slot_id == Slot.id)
+                               .where(Slot.scope == scope).order_by(Slot.id, Assignment.position))
+        for day, shift, label in rows:
+            team = result.setdefault(day, {}).setdefault(shift, [])
+            if label is not None:
+                team.append(label)
         return result
 
     def absences(self, scope):
@@ -50,9 +60,44 @@ class StoreRepository(StoreHelpers):
             result.append(item)
         return result
 
+    def employee_schedule(self, name):
+        employee = self.db.scalar(select(Employee).where(func.lower(Employee.nom) == name.lower()))
+        if employee is None:
+            return {"succes": False, "erreur": f"Employ\u00e9 '{name}' introuvable"}
+        name = employee.nom
+        planning = self.planning("current")
+        shifts = []
+        for day in ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"):
+            morning = name in planning.get(day, {}).get("matin", [])
+            afternoon = name in planning.get(day, {}).get("apres_midi", [])
+            if morning or afternoon:
+                label = "Journée complète (Matin + Après-midi)" if morning and afternoon else "Matin" if morning else "Après-midi"
+                shifts.append({"jour": day, "shift": label})
+        names = {e.id: e.nom for e in self.db.scalars(select(Employee))}
+        absences = []
+        for row in self.db.scalars(select(Absence).where(Absence.scope == "current", Absence.employee_id == employee.id).order_by(Absence.position)):
+            item = {"employe": name, "date": row.date, "type": row.type, "statut": row.statut,
+                    "remplacant": names.get(row.replacement_id)}
+            if row.motif_refus is not None:
+                item["motif_refus"] = row.motif_refus
+            absences.append(item)
+        return {"succes": True, "employe": name, "role": employee.role, "shifts_semaine": shifts,
+                "total_shifts": len(shifts), "solde_conges": employee.jours_conge_restants, "mes_absences": absences}
+
+    def employee_notifications(self, name):
+        requested_name = name
+        name = self.db.scalar(select(Employee.nom).where(func.lower(Employee.nom) == name.lower()))
+        if name is None:
+            return {"succes": False, "erreur": f"Employ\u00e9 '{requested_name}' introuvable"}
+        rows = self.db.scalars(select(Notification).where(Notification.destinataire.in_([name, "TOUS"]))
+                               .order_by(Notification.id))
+        notifications = [{key: getattr(row, key) for key in
+                          ("id", "destinataire", "message", "type", "timestamp", "lu")} for row in rows]
+        return {"succes": True, "employe": name, "notifications": notifications,
+                "non_lues": sum(not row["lu"] for row in notifications)}
+
     def load_store(self):
         if self._store is None:
-            self.lock()
             self._store = {
                 "planning": self.planning("current"), "planning_reference": self.planning("reference"),
                 "absences": self.absences("current"),
@@ -100,22 +145,44 @@ class StoreRepository(StoreHelpers):
         self.db.flush()
 
     def save_store(self, store):
-        self.lock()
+        # A writer must acquire the lock before reading its mutation inputs.
+        if self._locked_transaction is not self.db.get_transaction() or self._locked_transaction is None:
+            raise RuntimeError("Acquire repository.lock() before loading data for a write")
+        before = self.load_store()
         from app.services.exchange import refresh_exchanges
         refresh_exchanges(self, store)
-        self.write_planning("current", store["planning"])
-        self.write_planning("reference", store["planning_reference"])
-        self.write_absences("current", store["absences"])
-        for employee in self.db.scalars(select(Employee)):
-            employee.jours_conge_restants = store["employes_soldes"][employee.nom]
-        self.db.execute(delete(Notification))
-        self.db.execute(delete(Action))
-        self.db.add_all([Notification(**n) for n in store["notifications"]])
-        self.db.add_all([Action(id=i + 1, **a) for i, a in enumerate(store["historique_actions"])])
+        if before["planning"] != store["planning"]:
+            self.write_planning("current", store["planning"])
+        if before["planning_reference"] != store["planning_reference"]:
+            self.write_planning("reference", store["planning_reference"])
+        if before["absences"] != store["absences"]:
+            self.write_absences("current", store["absences"])
+        if before["employes_soldes"] != store["employes_soldes"]:
+            for employee in self.db.scalars(select(Employee)):
+                employee.jours_conge_restants = store["employes_soldes"][employee.nom]
+        for model, key in ((Notification, "notifications"), (Action, "historique_actions")):
+            if before[key] == store[key]:
+                continue
+            values = store[key] if model is Notification else [dict(value, id=i + 1) for i, value in enumerate(store[key])]
+            existing = {row.id: row for row in self.db.scalars(select(model))}
+            kept = set()
+            for value in values:
+                kept.add(value["id"])
+                row = existing.get(value["id"])
+                if row is None:
+                    self.db.add(model(**value))
+                else:
+                    for field, item in value.items():
+                        if getattr(row, field) != item:
+                            setattr(row, field, item)
+            for row_id, row in existing.items():
+                if row_id not in kept:
+                    self.db.delete(row)
         self.db.flush()
         self._store = json.loads(json.dumps(store))
 
     def reset_store(self):
+        self.lock()
         from app.db.seed import default_store
         store = default_store()
         self.save_store(store)

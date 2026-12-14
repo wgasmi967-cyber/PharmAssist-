@@ -1,5 +1,5 @@
 export type Identity = { username: string; role: 'manager' | 'employee'; employee: string | null; must_change_password: boolean };
-export type Employee = { id: number; nom: string; role: string; qualifie: boolean; heures_semaine: number; jours_conge_restants: number; disponibilites: string[] };
+export type Employee = { id: number; nom: string; role: string; qualifie: boolean; heures_semaine: number; jours_conge_restants: number; disponibilites: string[]; has_photo?: boolean };
 export type Planning = Record<string, { matin: string[]; apres_midi: string[] }>;
 export type Absence = { employe: string; date: string; type: string; statut: string; remplacant: string | null; motif_refus?: string };
 export type Outcome = { succes?: boolean; message?: string; erreur?: string; planning?: Planning };

@@ -46,7 +46,8 @@ function setup(configured = true, failCompliance = false) {
 test('dashboard shows rule severity and direct employee/shift links instead of score or staffing chart', async () => {
   setup();
   expect(await screen.findByRole('heading', { name: 'Centre de conformité' })).toBeInTheDocument();
-  expect(screen.queryByText(/Score conformité|Effectif par jour|Couverture des effectifs/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Score conformité|Effectif par jour|Couverture des effectifs|Règles conformes|Règles en avertissement|Règles critiques|Heures planifiées vs légales/)).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Consulter les règles' })).toHaveAttribute('href', '/compliance');
   expect(await screen.findByText('Critique')).toBeInTheDocument();
   expect(screen.getByText('Avertissement')).toBeInTheDocument();
   expect(screen.getByText('Conforme')).toBeInTheDocument();
@@ -54,7 +55,7 @@ test('dashboard shows rule severity and direct employee/shift links instead of s
   await userEvent.click(screen.getByText('Couverture hebdomadaire'));
   expect(screen.getByText(/Données de référence/)).toBeInTheDocument();
   const critical = screen.getByText('Aucun PDE le lundi matin').closest('article')!;
-  expect(within(critical).getByRole('link', { name: 'Marie Leroy' })).toHaveAttribute('href', '/team?employe=3');
+  expect(within(critical).getByRole('link', { name: 'Marie Leroy' })).toHaveAttribute('href', '/employees?employe=3');
   expect(within(critical).getByRole('link', { name: 'lundi · Matin' })).toHaveAttribute('href', '/planning?jour=lundi&shift=matin');
 });
 

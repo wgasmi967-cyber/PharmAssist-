@@ -30,7 +30,7 @@ def seed(db, path=None):
     for e in EMPLOYES:
         db.add(Employee(**e, baseline_balance=e["jours_conge_restants"]))
     db.flush()
-    repository = StoreRepository(db)
+    repository = StoreRepository(db).lock()
     repository.write_planning("baseline", PLANNING_SEMAINE)
     repository.write_absences("baseline", ABSENCES)
     repository.save_store(payload)

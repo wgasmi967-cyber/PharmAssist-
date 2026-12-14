@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, test, vi } from 'vitest';
 import { App } from './App';
@@ -20,7 +21,7 @@ test('employee opening manager URL is sent to own portal', async () => {
   expect(screen.queryByRole('link', { name: 'Équipe' })).not.toBeInTheDocument();
 });
 
-test('manager gets shared prototype header, metrics and work-area navigation', async () => {
+test('dashboard owns the banner and metrics and the sidebar keeps its collapse preference', async () => {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     const data = url.endsWith('/auth/me') ? { username: 'manager', role: 'manager', employee: null }
       : url.endsWith('/dashboard') ? {
@@ -29,15 +30,25 @@ test('manager gets shared prototype header, metrics and work-area navigation', a
         employees: 8, pde: 3, compliance_score: 96, staffing: [],
       }
       : url.endsWith('/chat/status') ? { configured: true, model: 'test-model' }
-        : url.endsWith('/chat/history') ? [] : {};
+        : url.endsWith('/chat/history') ? []
+          : url.endsWith('/compliance') ? { rapport: {}, regles: [] } : {};
     return new Response(JSON.stringify(data));
   }));
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/chat']}><App /></MemoryRouter></QueryClientProvider>);
+  localStorage.removeItem('pharmassist-sidebar');
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><App /></MemoryRouter></QueryClientProvider>);
   expect(await screen.findByRole('heading', { name: /PharmAssist — Tableau de bord RH/ })).toBeInTheDocument();
-  expect(await screen.findByText('Pharmacie Centrale')).toBeInTheDocument();
-  expect(screen.getByText('Taux de couverture')).toBeInTheDocument();
+  expect(await screen.findByText(/Pharmacie Centrale/)).toBeInTheDocument();
+  expect(screen.getByText('Pharmaciens PDE')).toBeInTheDocument();
+  expect(screen.queryByText('Taux de couverture')).not.toBeInTheDocument();
   expect(screen.queryByText('Score conformité')).not.toBeInTheDocument();
   expect(screen.getByRole('navigation', { name: 'Navigation principale' })).toHaveTextContent('Planning');
+  await userEvent.click(screen.getByRole('button', { name: 'Réduire la navigation' }));
+  expect(localStorage.getItem('pharmassist-sidebar')).toBe('collapsed');
+  await userEvent.click(screen.getByRole('link', { name: 'Assistant RH' }));
+  expect(await screen.findByRole('heading', { name: 'Agent IA' })).toBeInTheDocument();
+  expect(screen.queryByText('Pharmaciens PDE')).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /PharmAssist — Tableau de bord RH/ })).not.toBeInTheDocument();
+  localStorage.removeItem('pharmassist-sidebar');
 });
 
 test('temporary password only shows the required password change', async () => {

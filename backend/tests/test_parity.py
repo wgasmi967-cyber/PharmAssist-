@@ -42,6 +42,9 @@ class MemoryRepository(StoreHelpers):
     def __init__(self, state=None):
         self.state = copy.deepcopy(state if state is not None else default_state())
 
+    def lock(self):
+        return self
+
     def load_store(self):
         return json.loads(json.dumps(self.state))
 

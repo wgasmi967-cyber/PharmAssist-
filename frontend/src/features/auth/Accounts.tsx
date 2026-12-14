@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Card, Feedback, LoadState } from '../../components/ui';
 import { api } from '../../services/api';
 
@@ -73,12 +74,16 @@ function AccountRow({ account }: { account: Account }) {
 }
 
 export function Accounts() {
+  const [params] = useSearchParams();
   const query = useQuery({ queryKey: ['employee-accounts'], queryFn: () => api<Account[]>('/auth/accounts') });
+  const employeeId = params.get('employe');
+  const accounts = query.data?.filter(account => !employeeId || String(account.employee_id) === employeeId);
   return <section className="employee-accounts">
-    <h1>Comptes employés</h1>
+    <h1>Comptes et accès</h1>
+    {employeeId && <Link to="/employees/accounts">Voir tous les comptes</Link>}
     <p>Créez un compte pour un salarié de l’équipe. Son mot de passe temporaire est envoyé par email.</p>
     <LoadState pending={query.isPending} error={query.error} />
-    {query.data?.length === 0 && <p>Aucun employé disponible.</p>}
-    <div className="accounts-grid">{query.data?.map(account => <AccountRow key={account.employee_id} account={account} />)}</div>
+    {accounts?.length === 0 && <p>Aucun employé disponible.</p>}
+    <div className="accounts-grid">{accounts?.map(account => <AccountRow key={account.employee_id} account={account} />)}</div>
   </section>;
 }

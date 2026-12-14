@@ -5,6 +5,7 @@ from app.services.base import Service
 
 class LeaveService(Service):
     def handle_create_absence(self, employe: str, date: str, type_absence: str) -> dict:
+        self.repository.lock()
         emp_info = next((e for e in self.employees if e["nom"].lower() == employe.lower()), None)
         if not emp_info:
             return {"succes": False, "erreur": f"Employé '{employe}' introuvable"}
@@ -52,6 +53,7 @@ class LeaveService(Service):
         4. Envoie une notification au remplaçant
         5. Envoie une notification à l'employé absent (confirmation)
         """
+        self.repository.lock()
         store = self.repository.load_store()
 
         absence = next(
@@ -142,6 +144,7 @@ class LeaveService(Service):
         Si le congé avait déjà été déduit (cas rare), le restitue.
         Notifie l'employé du refus avec le motif.
         """
+        self.repository.lock()
         store = self.repository.load_store()
 
         absence = next(

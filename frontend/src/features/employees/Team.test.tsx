@@ -22,5 +22,5 @@ test('compliance employee link opens the affected employee and can restore full 
   expect(await screen.findByRole('heading', { name: 'Marie Leroy' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Sophie Martin' })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('link', { name: 'Voir toute l’équipe' }));
-  expect(await screen.findByRole('heading', { name: 'Sophie Martin' })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Sophie Martin' })).toBeInTheDocument();
 });
