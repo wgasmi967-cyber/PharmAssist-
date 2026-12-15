@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
 import type { Compliance as Report, ComplianceLevel } from '../../types/domain';
-import { Card, LoadState } from '../../components/ui';
+import { Card, LoadState, PageHeader } from '../../components/ui';
 
 const levels: Record<ComplianceLevel, string> = { vert: 'Conforme', orange: 'Avertissement', rouge: 'Critique' };
 const detailLabels: Record<string, string> = {
@@ -50,7 +50,8 @@ export function ComplianceCenter({ dashboard = false }: { dashboard?: boolean })
 }
 
 export function Compliance() {
-  return <><h1>Conformité</h1><ComplianceCenter />
+  return <><PageHeader eyebrow="Pilotage RH" title="Conformité"
+    description="Résultats des règles métier et éléments à examiner." /><ComplianceCenter />
     <a className="button" href="/api/reports/conformite.pdf">Exporter le rapport PDF de référence</a>
   </>;
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import type { Employee, Planning as PlanningData } from '../../types/domain';
-import { Card, LoadState } from '../../components/ui';
+import { Card, LoadState, PageHeader } from '../../components/ui';
 
 const days = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 type ShiftFocus = { jour: string; shift: string };
@@ -65,7 +65,8 @@ export function Planning() {
   const team = useQuery({ queryKey: ['employees'], queryFn: () => api<Employee[]>('/employees') });
   if (!plan.data || (view === 'employee' && !team.data)) return <LoadState pending={plan.isPending || team.isPending} error={plan.error || team.error} />;
   return <>
-    <h1>Planning de la semaine</h1>
+    <PageHeader eyebrow="Organisation de l’équipe" title="Planning de la semaine"
+      description="Consultez la répartition des équipes par jour ou par créneau." />
     <Card>{focus && <p className="notice">Créneau concerné : <strong>{focus.jour} · {focus.shift === 'matin' ? 'Matin' : 'Après-midi'}</strong> · <Link to="/planning">Voir tout le planning</Link></p>}
       <div className="planning-switch" role="group" aria-label="Vue du planning">
         <button type="button" aria-pressed={view === 'employee'} onClick={() => setView('employee')}>Par employé</button>

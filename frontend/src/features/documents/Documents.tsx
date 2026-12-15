@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import { Card, Feedback, LoadState } from '../../components/ui';
 
@@ -62,9 +62,11 @@ function Upload({ manager, employeeId, requestId, previousId, initialCategory, o
 }
 
 export function Documents({ manager, dossierEmployeeId }: { manager: boolean; dossierEmployeeId?: number }) {
+  const [searchParams] = useSearchParams();
+  const initialEmployee = Number(searchParams.get('employe')) || null;
   const cache = useQueryClient();
   const [view, setView] = useState<'explorer' | 'review'>('explorer');
-  const [folder, setFolder] = useState<number | 'internal' | 'archives' | null>(dossierEmployeeId ?? null);
+  const [folder, setFolder] = useState<number | 'internal' | 'archives' | null>(dossierEmployeeId ?? initialEmployee);
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
@@ -80,7 +82,7 @@ export function Documents({ manager, dossierEmployeeId }: { manager: boolean; do
   const [requestCategory, setRequestCategory] = useState('IDENTITE');
   const folders = useQuery({ queryKey: ['document-folders'], queryFn: () => api<{ employees: Folder[] }>('/documents/folders') });
   const requests = useQuery({ queryKey: ['document-requests'], queryFn: () => api<{ requests: Request[] }>('/documents/requests') });
-  const effectiveStatus = view === 'review' ? 'PENDING_REVIEW' : folder === 'archives' ? 'ARCHIVED' : status;
+  const effectiveStatus = view === 'review' ? status || 'PENDING_REVIEW' : folder === 'archives' ? 'ARCHIVED' : status;
   const params = query({ search, employee_id: view === 'review' ? undefined : typeof folder === 'number' ? folder : dossierEmployeeId,
     category: view === 'review' ? undefined : category || (folder === 'internal' ? 'INTERNE' : undefined), status: effectiveStatus,
     date_from: dateFrom ? `${dateFrom}T00:00:00Z` : undefined, date_to: dateTo ? `${dateTo}T00:00:00Z` : undefined, page });
@@ -106,56 +108,87 @@ export function Documents({ manager, dossierEmployeeId }: { manager: boolean; do
   const employee = folders.data?.employees.find(person => person.id === folder);
   const activeRequest = respondTo || (replacement?.document_request_id
     ? requests.data?.requests.find(item => item.id === replacement.document_request_id && item.status === 'OPEN') : undefined);
-  return <section className="documents-workspace">
-    {!dossierEmployeeId && <h1>{manager ? 'Documents RH' : 'Mes documents'}</h1>}
-    {manager && !dossierEmployeeId && <div className="planning-switch" role="group" aria-label="Vue documentaire">
-      <button aria-pressed={view === 'explorer'} onClick={() => setView('explorer')}>Explorateur de documents</button>
-      <button aria-pressed={view === 'review'} onClick={() => { setView('review'); setPage(1); }}>Suivi documentaire</button>
+  const chooseFolder = (next: number | 'internal' | 'archives' | null, nextCategory = '') => {
+    setFolder(next); setCategory(nextCategory); setPage(1); setSelection(undefined); setRespondTo(undefined); setReplacement(undefined);
+  };
+  return <section className={`documents-workspace${dossierEmployeeId ? ' is-embedded' : ''}`}>
+    {!dossierEmployeeId && <header className="documents-heading"><div><p className="eyebrow">Gestion documentaire</p><h1>{manager ? 'Documents RH' : 'Mes documents'}</h1>
+      <p>Retrouvez les dossiers, consultez les fichiers et suivez leur validation.</p></div>
+      {manager && <div className="document-heading-actions"><button className="primary" onClick={() => setNewRequest(true)}>Demander un document</button></div>}
+    </header>}
+    {manager && !dossierEmployeeId && <div className="document-view-tabs" role="tablist" aria-label="Espace documentaire">
+      <button role="tab" aria-selected={view === 'explorer'} onClick={() => setView('explorer')}>Explorateur</button>
+      <button role="tab" aria-selected={view === 'review'} onClick={() => { setView('review'); setStatus('PENDING_REVIEW'); setPage(1); setSelection(undefined); }}>Suivi documentaire</button>
     </div>}
     <LoadState pending={folders.isPending || requests.isPending} error={folders.error || requests.error} />
-    {view === 'explorer' && manager && !dossierEmployeeId && <Card title="Dossiers">
-      <div className="document-folders">
-        <button onClick={() => { setFolder(null); setCategory(''); setPage(1); }}>Documents RH</button>
-        {folders.data?.employees.map(person => <button key={person.id} onClick={() => { setFolder(person.id); setCategory(''); setPage(1); }}>{person.name}</button>)}
-        <button onClick={() => { setFolder('internal'); setCategory(''); setPage(1); }}>Documents internes</button>
-        <button onClick={() => { setFolder('archives'); setCategory(''); setPage(1); }}>Archives</button>
+    <section className="document-explorer" aria-label="Explorateur de documents">
+      {view === 'explorer' && <aside className="document-tree" aria-label="Dossiers">
+        <p className="document-tree-label">Dossiers</p>
+        {!dossierEmployeeId && manager && <>
+          <button className={!folder ? 'selected' : ''} onClick={() => chooseFolder(null)}><span aria-hidden="true">▣</span> Documents RH</button>
+          <details open={typeof folder === 'number'}>
+            <summary>Employés</summary>
+            {folders.data?.employees.map(person => <div className="tree-employee" key={person.id}>
+              <button className={folder === person.id && !category ? 'selected' : ''} onClick={() => chooseFolder(person.id)}>{person.name}</button>
+              {folder === person.id && <div className="tree-categories">
+                <button className={!category ? 'selected' : ''} onClick={() => chooseFolder(person.id)}>Tous les documents</button>
+                {Object.entries(categories).filter(([key]) => key !== 'INTERNE').map(([key, label]) =>
+                  <button className={category === key ? 'selected' : ''} key={key} onClick={() => chooseFolder(person.id, key)}>{label}</button>)}
+              </div>}
+            </div>)}
+          </details>
+          <button className={folder === 'internal' ? 'selected' : ''} onClick={() => chooseFolder('internal')}><span aria-hidden="true">▤</span> Documents internes</button>
+          <button className={folder === 'archives' ? 'selected' : ''} onClick={() => chooseFolder('archives')}><span aria-hidden="true">▱</span> Archives</button>
+        </>}
+        {dossierEmployeeId && <>
+          <button className={!category ? 'selected' : ''} onClick={() => chooseFolder(dossierEmployeeId)}>Tous les documents</button>
+          {Object.entries(categories).filter(([key]) => key !== 'INTERNE').map(([key, label]) =>
+            <button className={category === key ? 'selected' : ''} key={key} onClick={() => chooseFolder(dossierEmployeeId, key)}>{label}</button>)}
+        </>}
+        {!manager && <>{Object.entries(categories).filter(([key]) => key !== 'INTERNE').map(([key, label]) =>
+          <button className={category === key ? 'selected' : ''} key={key} onClick={() => chooseFolder(null, key)}>{label}</button>)}</>}
+      </aside>}
+      <div className="document-main-pane">
+        <div className="document-commandbar">
+          <nav className="document-breadcrumb" aria-label="Fil d’Ariane">
+            {!dossierEmployeeId && <button onClick={() => chooseFolder(null)}>Documents RH</button>}
+            {folder !== null && <span>{dossierEmployeeId ? employee?.name : typeof folder === 'number' ? `Employés / ${employee?.name}` : folder === 'internal' ? 'Documents internes' : 'Archives'}</span>}
+            {category && <span> / {categories[category]}</span>}
+            {folder === null && category && <span>{categories[category]}</span>}
+          </nav>
+          <label className="document-search">Rechercher<input type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} /></label>
+        </div>
+        <div className="document-filterbar">
+          {manager && typeof folder === 'number' && <button onClick={() => { setRequestCategory(category || 'IDENTITE'); setNewRequest(true); }}>Demander un document</button>}
+          {(manager || !manager) && (folder === 'internal' || typeof folder === 'number' || dossierEmployeeId || !manager) && <button className="primary" onClick={() => setRespondTo({ id: 0, employee_id: dossierEmployeeId || (typeof folder === 'number' ? folder : 0), employee_name: employee?.name || '', category: category || 'IDENTITE', description: '', status: 'OPEN', requested_at: '' })}>Ajouter un document</button>}
+          <label>Statut<select value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
+            <option value="">Tous</option>{Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select></label>
+          <details className="document-date-filter"><summary>Date d’ajout</summary><div><label>Depuis<input type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} /></label><label>Jusqu’au<input type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} /></label></div></details>
+        </div>
+        {view === 'review' && <div className="review-queue-tabs"><button aria-pressed={effectiveStatus === 'PENDING_REVIEW'} onClick={() => setStatus('PENDING_REVIEW')}>À examiner</button><button aria-pressed={effectiveStatus === 'REJECTED'} onClick={() => setStatus('REJECTED')}>Rejetés</button></div>}
+        <LoadState pending={documents.isPending} error={documents.error} />
+        <div className="document-table-scroll"><table className="document-table"><thead><tr><th>Nom</th>{manager && !dossierEmployeeId && <th>Employé</th>}<th>Statut</th><th>Date d’ajout</th><th>Format</th></tr></thead><tbody>
+       {documents.data?.documents.map(doc => <tr key={doc.id} className={selection?.id === doc.id ? 'is-selected' : ''} onClick={() => { setSelection(doc); setReplacement(undefined); }}>
+         <td><span className={`file-type ${doc.mime_type === 'application/pdf' ? 'pdf' : 'image'}`}>{doc.mime_type === 'application/pdf' ? 'PDF' : 'IMG'}</span><button className="document-title" onClick={event => { event.stopPropagation(); setSelection(doc); }}>{doc.title}</button><small>{doc.original_filename}</small></td>
+         {manager && !dossierEmployeeId && <td>{doc.employee_name || 'Pharmacie'}</td>}<td><span className={`document-status ${doc.status.toLowerCase()}`}>{statuses[doc.status]}</span></td>
+         <td>{new Date(doc.uploaded_at).toLocaleDateString('fr-FR')}</td><td>{doc.mime_type === 'application/pdf' ? 'PDF' : 'Image'}</td>
+       </tr>)}
+       </tbody></table>{documents.data?.documents.length === 0 && <p className="document-empty">Aucun document dans ce dossier.</p>}</div>
+       {!!documents.data?.total && <div className="document-pagination"><span>{documents.data.total} document(s) · Page {page}</span><div><button disabled={page === 1} onClick={() => setPage(page - 1)}>Précédent</button><button disabled={page * 30 >= documents.data.total} onClick={() => setPage(page + 1)}>Suivant</button></div></div>}
       </div>
-      {typeof folder === 'number' && <div className="document-folders">{Object.entries(categories).filter(([key]) => key !== 'INTERNE').map(([key, label]) =>
-        <button key={key} aria-pressed={category === key} onClick={() => { setCategory(key); setPage(1); }}>{label}</button>)}</div>}
-    </Card>}
-    {view === 'explorer' && <nav className="document-breadcrumb" aria-label="Fil d’Ariane">
-      <button onClick={() => { setFolder(null); setCategory(''); }}>Documents RH</button>
-      {folder !== null && <span> / {typeof folder === 'number' ? employee?.name : folder === 'internal' ? 'Documents internes' : 'Archives'}</span>}
-      {category && <span> / {categories[category]}</span>}
-    </nav>}
-    {view === 'explorer' && <Card title="Rechercher et filtrer">
-      <div className="document-filters">
-        <label>Recherche<input type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} /></label>
-        <label>Statut<select value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
-          <option value="">Tous</option>{Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></label>
-        <label>Depuis<input type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} /></label>
-        <label>Jusqu’au<input type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} /></label>
-      </div>
-    </Card>}
-    <Card title={view === 'review' ? 'Documents à examiner' : 'Documents'}>
-      <LoadState pending={documents.isPending} error={documents.error} />
-      {documents.data?.documents.length === 0 && <p>Aucun document.</p>}
-      <div className="document-list">{documents.data?.documents.map(doc => <article key={doc.id}>
-        <button className="document-title" onClick={() => { setSelection(doc); setReplacement(undefined); }}>{doc.title}</button>
-        <small>{doc.employee_name || 'Pharmacie'} · {categories[doc.category]} · v{doc.version} · {statuses[doc.status]}</small>
-        <small>{new Date(doc.uploaded_at).toLocaleDateString('fr-FR')} · {doc.original_filename}</small>
-      </article>)}</div>
-      {!!documents.data?.total && <div className="actions"><button disabled={page === 1} onClick={() => setPage(page - 1)}>Précédent</button>
-        <span>Page {page} · {documents.data.total} documents</span>
-        <button disabled={page * 30 >= documents.data.total} onClick={() => setPage(page + 1)}>Suivant</button></div>}
-    </Card>
-    {selection && <Card title="Détails du document">
-      <p><strong>{selection.title}</strong> · {statuses[selection.status]} · v{selection.version}</p>
+      {selection && <aside className="document-preview-pane" aria-label="Détails du document">
+      <div className="preview-heading"><h2>Détails</h2><button aria-label="Fermer le volet de détails" onClick={() => setSelection(undefined)}>×</button></div>
+      <p className="preview-file-icon">{selection.mime_type === 'application/pdf' ? 'PDF' : 'IMAGE'}</p>
+      <p><strong>{selection.title}</strong><br /><small>{selection.original_filename}</small></p>
+      <span className={`document-status ${selection.status.toLowerCase()}`}>{statuses[selection.status]}</span><dl className="preview-facts">
+        <div><dt>Catégorie</dt><dd>{categories[selection.category]}</dd></div><div><dt>Employé</dt><dd>{selection.employee_name || 'Pharmacie'}</dd></div>
+        <div><dt>Version</dt><dd>{selection.version}</dd></div><div><dt>Date d’ajout</dt><dd>{new Date(selection.uploaded_at).toLocaleDateString('fr-FR')}</dd></div>
+      </dl>
       {selection.rejection_reason && <p>Motif de rejet : {selection.rejection_reason}</p>}
       {manager && selection.employee_id && <Link to={`/employees?employe=${selection.employee_id}`}>Voir dossier employé</Link>}
       {selection.document_request_id && <p>Demande associée : #{selection.document_request_id}</p>}
-      <div className="actions"><a className="button" href={`/api/documents/${selection.id}/file`} target="_blank" rel="noopener noreferrer">Aperçu</a>
+      <div className="preview-actions"><a className="button primary" href={`/api/documents/${selection.id}/file`} target="_blank" rel="noopener noreferrer">Ouvrir l’aperçu</a>
         <a className="button" href={`/api/documents/${selection.id}/file?download=true`}>Télécharger</a>
         {(manager || selection.status === 'REJECTED') && <button onClick={() => { setReplacement(selection); setRespondTo(undefined); }}>Remplacer</button>}
         {manager && selection.status !== 'ARCHIVED' && <button onClick={() => archive.mutate(selection.id)}>Archiver</button>}
@@ -166,28 +199,18 @@ export function Documents({ manager, dossierEmployeeId }: { manager: boolean; do
         <button disabled={!reason.trim()} onClick={() => decision.mutate({ id: selection.id, approve: false })}>Rejeter</button>
       </div>}
       <Feedback error={decision.error || archive.error} pending={decision.isPending || archive.isPending} />
-      <h3>Historique des versions</h3><LoadState pending={history.isPending} error={history.error} />
-      {history.data?.history.map(item => <p key={item.id}>v{item.version} · {statuses[item.status]} · {new Date(item.uploaded_at).toLocaleDateString('fr-FR')}</p>)}
-    </Card>}
+      <details className="preview-history"><summary>Historique des versions</summary><LoadState pending={history.isPending} error={history.error} />
+      {history.data?.history.map(item => <p key={item.id}>v{item.version} · {statuses[item.status]} · {new Date(item.uploaded_at).toLocaleDateString('fr-FR')}</p>)}</details>
+      </aside>}
+    </section>
     {manager && view === 'review' && <Card title="Documents rejetés">
       <LoadState pending={rejected.isPending} error={rejected.error} />
       {rejected.data?.documents.length === 0 && <p>Aucun document rejeté.</p>}
       {rejected.data?.documents.map(doc => <p key={doc.id}><button onClick={() => setSelection(doc)}>{doc.title}</button> · {doc.employee_name}</p>)}
       {!!rejected.data?.total && rejected.data.total > 100 && <p>{rejected.data.total} documents rejetés. Affichage des 100 plus récents.</p>}
     </Card>}
-    {(manager && (view === 'review' || typeof folder === 'number') || !manager) && <Card title={manager ? 'Demandes documentaires' : 'Documents demandés'}>
-      {manager && view === 'review' && <label>Employé pour nouvelle demande<select value={typeof folder === 'number' ? folder : ''}
-        onChange={event => setFolder(event.target.value ? Number(event.target.value) : null)}>
-        <option value="">Choisir un employé</option>{folders.data?.employees.map(person =>
-          <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
-      {manager && typeof folder === 'number' && <button onClick={() => setNewRequest(!newRequest)}>Demander un document</button>}
-      {newRequest && <form className="document-form" onSubmit={event => { event.preventDefault(); requestDocument.mutate(); }}>
-        <label>Catégorie<select value={requestCategory} onChange={event => setRequestCategory(event.target.value)}>
-          {Object.entries(categories).filter(([key]) => key !== 'INTERNE').map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></label><label>Consignes<textarea required value={requestDescription} onChange={event => setRequestDescription(event.target.value)} /></label>
-        <button className="primary" disabled={!requestDescription.trim() || requestDocument.isPending}>Envoyer la demande</button>
-      </form>}
-      <Feedback error={requestDocument.error || cancel.error} />
+    {(manager && (view === 'review' || typeof folder === 'number') || !manager) && <section className="document-requests-panel">
+      <header><h2>{manager ? 'Demandes documentaires' : 'Documents demandés'}</h2><Feedback error={cancel.error} /></header>
       {requests.data?.requests.filter(item => !dossierEmployeeId || item.employee_id === dossierEmployeeId).map(item => <article className="document-request" key={item.id}>
         <strong>{categories[item.category]} · {item.employee_name}</strong><p>{item.description}</p><small>{item.status === 'OPEN' ? 'En attente' : item.status === 'COMPLETED' ? 'Terminée' : 'Annulée'}</small>
         {item.status === 'OPEN' && <div className="actions">
@@ -195,15 +218,22 @@ export function Documents({ manager, dossierEmployeeId }: { manager: boolean; do
           {manager && <button onClick={() => cancel.mutate(item.id)}>Annuler</button>}
         </div>}
       </article>)}
-    </Card>}
-    {(manager || !manager) && <Card title="Dépôt">
-      {manager && folder !== 'internal' && typeof folder !== 'number' && !dossierEmployeeId
-        ? <p>Choisissez un dossier employé ou « Documents internes ».</p>
-        : <Upload key={`${folder}-${respondTo?.id}-${replacement?.id}`} manager={manager}
+    </section>}
+    {(respondTo || replacement || newRequest) && <div className="document-dialog-backdrop" role="presentation" onClick={event => { if (event.target === event.currentTarget) { setRespondTo(undefined); setReplacement(undefined); setNewRequest(false); } }}>
+      <section className="document-dialog" role="dialog" aria-modal="true" aria-label={replacement ? 'Remplacer un document' : newRequest ? 'Demander un document' : 'Ajouter un document'}>
+      <button className="document-dialog-close" aria-label="Fermer" onClick={() => { setRespondTo(undefined); setReplacement(undefined); setNewRequest(false); }}>×</button>
+      {newRequest ? <form className="document-form" onSubmit={event => { event.preventDefault(); requestDocument.mutate(); }}>
+        <h2>Demander un document</h2><label>Employé<select value={typeof folder === 'number' ? folder : dossierEmployeeId || ''} onChange={event => setFolder(Number(event.target.value))} disabled={!!dossierEmployeeId}>
+          <option value="">Choisir un employé</option>{folders.data?.employees.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
+        <label>Catégorie<select value={requestCategory} onChange={event => setRequestCategory(event.target.value)}>{Object.entries(categories).filter(([key]) => key !== 'INTERNE').map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label>Consignes<textarea required value={requestDescription} onChange={event => setRequestDescription(event.target.value)} /></label>
+        <button className="primary" disabled={!requestDescription.trim() || requestDocument.isPending}>Envoyer la demande</button><Feedback error={requestDocument.error} pending={requestDocument.isPending} />
+      </form> : <Upload key={`${folder}-${respondTo?.id}-${replacement?.id}`} manager={manager}
             employeeId={typeof folder === 'number' ? folder : dossierEmployeeId}
             requestId={activeRequest?.id} previousId={replacement?.id}
             initialCategory={activeRequest?.category || replacement?.category || (folder === 'internal' ? 'INTERNE' : undefined)}
             onDone={() => { setRespondTo(undefined); setReplacement(undefined); refresh(); }} />}
-    </Card>}
+      </section>
+    </div>}
   </section>;
 }

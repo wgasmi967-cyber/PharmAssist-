@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { api } from '../../services/api';
 import { useAction } from '../../hooks/useAction';
 import type { Employee, Absence } from '../../types/domain';
-import { Card, Feedback, LoadState } from '../../components/ui';
+import { Card, Feedback, LoadState, PageHeader } from '../../components/ui';
 
 const types = ['Maladie', 'Congé payé', 'Congé sans solde', 'Formation', 'Autre'] as const;
 const schema = z.object({ employe: z.string().min(1, 'Employé requis'), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date requise'), type_absence: z.enum(types) });
@@ -30,7 +30,8 @@ export function Leave() {
   const pending = leave.data.absences.filter(absence => absence.statut === 'En attente');
   const history = leave.data.absences.filter(absence => absence.statut !== 'En attente');
   return <>
-    <h1>Absences et congés</h1>
+    <PageHeader eyebrow="Gestion de l’équipe" title="Absences et congés"
+      description="Examinez les demandes en attente et retrouvez les décisions passées." />
     <Card title="Absences en attente"><AbsenceList manager absences={pending} /></Card>
     <Card title="Historique des absences"><AbsenceList absences={history} /></Card>
   </>;
