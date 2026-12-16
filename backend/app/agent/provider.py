@@ -1,9 +1,38 @@
+import logging
+from time import perf_counter
 from typing import Protocol, Any
 from huggingface_hub import InferenceClient
 from openai import OpenAI
 from app.core.config import settings
 
 OPENROUTER_FREE_MODEL = "openrouter/free"
+logger = logging.getLogger("uvicorn.error.pharmassist.provider")
+
+
+def _complete_with_diagnostics(provider, model, call, kwargs):
+    phase = "tool_round" if kwargs.get("tools") else "final_summary"
+    started = perf_counter()
+    try:
+        result = call(model=model, **kwargs)
+    except Exception as exc:
+        response = getattr(exc, "response", None)
+        logger.warning(
+            "AI provider call failed provider=%s model=%s phase=%s duration_ms=%.1f "
+            "error_type=%s upstream_status=%s upstream_code=%s request_id=%s",
+            provider, model, phase, (perf_counter() - started) * 1000,
+            type(exc).__name__, getattr(exc, "status_code", None) or getattr(response, "status_code", None),
+            getattr(exc, "code", None), getattr(exc, "request_id", None),
+        )
+        raise
+    choices = getattr(result, "choices", None) or []
+    logger.info(
+        "AI provider call completed provider=%s model=%s phase=%s duration_ms=%.1f "
+        "finish_reason=%s tool_calls=%s",
+        provider, model, phase, (perf_counter() - started) * 1000,
+        getattr(choices[0], "finish_reason", None) if choices else None,
+        len(getattr(getattr(choices[0], "message", None), "tool_calls", None) or []) if choices else 0,
+    )
+    return result
 
 
 class Provider(Protocol):
@@ -17,7 +46,8 @@ class HuggingFaceProvider:
         self.client = InferenceClient(api_key=settings.hf_token, timeout=60)
 
     def complete(self, **kwargs):
-        return self.client.chat.completions.create(model=settings.hf_model, **kwargs)
+        return _complete_with_diagnostics("huggingface", settings.hf_model,
+                                          self.client.chat.completions.create, kwargs)
 
 
 class OpenRouterProvider:
@@ -36,7 +66,8 @@ class OpenRouterProvider:
         extra_body = dict(kwargs.pop("extra_body", {}) or {})
         extra_body["provider"] = {"allow_fallbacks": False}
         kwargs["extra_body"] = extra_body
-        return self.client.chat.completions.create(model=settings.llm_model, **kwargs)
+        return _complete_with_diagnostics("openrouter", settings.llm_model,
+                                          self.client.chat.completions.create, kwargs)
 
 
 def provider_configuration_error() -> str | None:

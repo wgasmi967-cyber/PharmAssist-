@@ -241,6 +241,19 @@ class AttendanceActionProposal(Base):
     result: Mapped[dict | None] = mapped_column(JSON)
 
 
+class ChatActionProposal(Base):
+    __tablename__ = "chat_action_proposals"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    operation: Mapped[str] = mapped_column(String(50))
+    arguments: Mapped[dict] = mapped_column(JSON)
+    source_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    result: Mapped[dict | None] = mapped_column(JSON)
+
+
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (

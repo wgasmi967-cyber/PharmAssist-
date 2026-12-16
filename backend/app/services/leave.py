@@ -62,8 +62,12 @@ class LeaveService(Service):
         )
         if not absence:
             return {"succes": False, "erreur": f"Aucune absence pour {employe} le {date}"}
-        if absence["statut"] == "Validée":
-            return {"succes": False, "erreur": f"Déjà validée (remplaçant: {absence['remplacant']})"}
+        if absence["statut"] != "En attente":
+            if absence["statut"] == "Validée":
+                error = f"Déjà validée (remplaçant: {absence['remplacant']})"
+            else:
+                error = f"Impossible d'approuver une absence qui n'est pas en attente (statut : {absence['statut']})."
+            return {"succes": False, "erreur": error}
 
         # ── ÉTAPE 1 : Déduction congés si Congé payé ──
         solde_apres = None
@@ -153,8 +157,11 @@ class LeaveService(Service):
         )
         if not absence:
             return {"succes": False, "erreur": f"Aucune absence pour {employe} le {date}"}
-        if absence["statut"] == "Validée":
-            return {"succes": False, "erreur": "Impossible de rejeter une absence déjà validée."}
+        if absence["statut"] != "En attente":
+            return {
+                "succes": False,
+                "erreur": f"Impossible de rejeter une absence qui n'est pas en attente (statut : {absence['statut']}).",
+            }
 
         absence["statut"] = "Refusée"
         if motif:

@@ -16,6 +16,12 @@ from app.services.attendance_management import (
 )
 
 EMPLOYEE_TOOLS = {"get_employee_schedule", "get_notifications", "create_absence"}
+CHAT_CONFIRMATION_TOOLS = {"modify_planning", "create_absence", "approve_absence", "reject_absence",
+                           "save_planning_as_reference", "apply_reference_planning"}
+
+
+def needs_chat_confirmation(name, args):
+    return name in CHAT_CONFIRMATION_TOOLS or (name == "generate_planning" and args.get("remplacer_existant") is True)
 SERVICES = {
     **{n: PlanningService for n in ("get_planning", "modify_planning", "generate_planning", "save_planning_as_reference", "apply_reference_planning")},
     **{n: LeaveService for n in ("create_absence", "approve_absence", "reject_absence", "get_absences")},
@@ -45,7 +51,7 @@ class Dispatcher:
         return schemas + [schema for name, schema in EXCHANGE_SCHEMAS.items()
                           if name == "list_shift_exchanges" or self.role == "employee"]
 
-    def execute(self, name, args):
+    def validate(self, name, args):
         exchange = EXCHANGE_SCHEMAS.get(name)
         workforce_schema = ATTENDANCE_SCHEMAS.get(name) or exchange
         source = [workforce_schema] if workforce_schema else TOOLS_SCHEMA
@@ -66,6 +72,13 @@ class Dispatcher:
             raise InvalidArguments("Arguments invalides") from exc
         if any(isinstance(v, str) and len(v) > 1000 for v in args.values()):
             raise InvalidArguments("Argument trop long")
+        return exchange
+
+    def execute(self, name, args):
+        exchange = self.validate(name, args)
+        if needs_chat_confirmation(name, args) and getattr(self.repository, "db", None) is not None:
+            if self.repository.db.info.get("actor", {}).get("source") == "agent":
+                raise AccessDenied("Confirmez cette action avant exécution")
         if name in ATTENDANCE_SCHEMAS:
             service = AttendanceService(self.repository, self.role, self.employee_id)
             if name == "list_attendance":
@@ -102,4 +115,11 @@ class Dispatcher:
         try:
             return json.dumps(self.execute(name, args), ensure_ascii=False, default=str)
         except (AccessDenied, InvalidArguments, ExchangeError, AttendanceError) as exc:
+            return json.dumps({"succes": False, "erreur": str(exc)}, ensure_ascii=False)
+
+    def prepare_chat_json(self, name, args):
+        from app.services.chat_actions import prepare
+        try:
+            return json.dumps(prepare(self, name, args), ensure_ascii=False, default=str)
+        except (AccessDenied, InvalidArguments) as exc:
             return json.dumps({"succes": False, "erreur": str(exc)}, ensure_ascii=False)

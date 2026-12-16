@@ -44,6 +44,15 @@ class ServiceUnitTests(unittest.TestCase):
     def setUp(self):
         self.repository = MemoryRepository()
 
+    def test_agent_source_cannot_execute_leave_write_without_confirmation(self):
+        self.repository.db = RecordingSession()
+        self.repository.db.info["actor"]["source"] = "agent"
+
+        with self.assertRaises(AccessDenied):
+            Dispatcher(self.repository, "manager").execute(
+                "approve_absence", {"employe": "Karim Benali", "date": "2025-03-10"}
+            )
+
     def test_planning_preview_does_not_persist_and_has_a_pde_per_shift(self):
         before = self.repository.load_store()
 
@@ -92,6 +101,34 @@ class ServiceUnitTests(unittest.TestCase):
         self.assertEqual(filtered["total"], 1)
         self.assertEqual(filtered["absences"][0]["statut"], "Refusée")
         self.assertTrue(any("Effectif" in item["message"] for item in notifications))
+
+    def test_rejected_paid_absence_cannot_be_approved(self):
+        service = LeaveService(self.repository)
+        created = service.handle_create_absence("Karim Benali", "2025-03-25", "Congé payé")
+        rejected = service.handle_reject_absence("Karim Benali", "2025-03-25", "Effectif")
+        state_after_rejection = self.repository.load_store()
+
+        approval = service.handle_approve_absence("Karim Benali", "2025-03-25")
+
+        self.assertTrue(created["succes"])
+        self.assertTrue(rejected["succes"])
+        self.assertFalse(approval["succes"])
+        self.assertIn("pas en attente", approval["erreur"])
+        self.assertEqual(self.repository.load_store(), state_after_rejection)
+
+    def test_repeated_rejection_does_not_duplicate_side_effects(self):
+        service = LeaveService(self.repository)
+        created = service.handle_create_absence("Karim Benali", "2025-03-25", "Congé payé")
+        first_rejection = service.handle_reject_absence("Karim Benali", "2025-03-25", "Effectif")
+        state_after_rejection = self.repository.load_store()
+
+        repeated_rejection = service.handle_reject_absence("Karim Benali", "2025-03-25", "Autre motif")
+
+        self.assertTrue(created["succes"])
+        self.assertTrue(first_rejection["succes"])
+        self.assertFalse(repeated_rejection["succes"])
+        self.assertIn("pas en attente", repeated_rejection["erreur"])
+        self.assertEqual(self.repository.load_store(), state_after_rejection)
 
     def test_employee_schedule_and_notifications_are_scoped_to_employee(self):
         self.repository.add_notification(

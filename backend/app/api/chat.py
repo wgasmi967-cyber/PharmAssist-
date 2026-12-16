@@ -16,9 +16,20 @@ from app.agent.provider import (
     provider_configuration_error,
 )
 from app.agent.agent import chat
+from app.services.chat_actions import confirm, list_pending
 
 router = APIRouter(prefix="/chat", tags=["agent"])
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error.pharmassist.chat")
+
+
+@router.get("/actions")
+def pending_chat_actions(d=Depends(dispatcher)):
+    return list_pending(d)
+
+
+@router.post("/actions/{action_id}/confirm")
+def confirm_chat_action(action_id: str, d=Depends(dispatcher)):
+    return confirm(d, action_id)
 
 
 @router.get("/status", dependencies=[Depends(authenticate)])
@@ -61,9 +72,12 @@ def send_chat(body: ChatRequest, request: Request, d=Depends(dispatcher)):
             upstream_status = None
         frames = "".join(traceback.format_tb(exc.__traceback__)).rstrip()
         logger.error(
-            "Chat request failed (exception_type=%s, upstream_status=%s)\n%s",
+            "Chat request failed (provider=%s, model=%s, exception_type=%s, upstream_status=%s, request_id=%s)\n%s",
+            settings.llm_provider,
+            configured_model(),
             type(exc).__name__,
             upstream_status,
+            getattr(exc, "request_id", None),
             frames,
         )
         if upstream_status == 429:

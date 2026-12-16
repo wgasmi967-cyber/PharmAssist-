@@ -1,6 +1,7 @@
 """Migrated agent.py loop: five tool rounds, then a final summary."""
 import json
 from app.agent.prompts import Prompts
+from app.services.dispatch import needs_chat_confirmation
 
 
 def chat(provider, dispatcher, history, message):
@@ -40,7 +41,10 @@ def chat(provider, dispatcher, history, message):
                 if mutating and key in executed:
                     tool_result = executed[key]
                 else:
-                    tool_result = dispatcher.execute_json(call.function.name, args)
+                    if needs_chat_confirmation(call.function.name, args):
+                        tool_result = dispatcher.prepare_chat_json(call.function.name, args)
+                    else:
+                        tool_result = dispatcher.execute_json(call.function.name, args)
                     if mutating:
                         executed[key] = tool_result
             except (json.JSONDecodeError, TypeError, ValueError):

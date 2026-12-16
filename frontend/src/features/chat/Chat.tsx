@@ -27,6 +27,10 @@ const employeeQuestions = [
   ['Mes droits', 'Combien de jours de congés me restent-il ?'],
 ];
 
+type ChatPendingAction = {
+  id: string; operation: string; arguments: Record<string, unknown>; expires_at: string;
+};
+
 export function Chat({ user, embedded = false, contextualActions = [] }: { user: Identity; embedded?: boolean; contextualActions?: { label: string; message: string }[] }) {
   const cache = useQueryClient();
   const location = useLocation();
@@ -39,6 +43,8 @@ export function Chat({ user, embedded = false, contextualActions = [] }: { user:
   const prepared = useQuery({ queryKey: ['attendance-prepared-actions'], enabled: user.role === 'manager',
     queryFn: () => api<{ actions: PreparedAction[] }>('/attendance/actions') });
   const confirmAttendance = useAction<{ succes: boolean; action: PreparedAction }>();
+  const chatActions = useQuery({ queryKey: ['chat-pending-actions'], queryFn: () => api<{ actions: ChatPendingAction[] }>('/chat/actions') });
+  const confirmChat = useAction<{ succes: boolean; action: ChatPendingAction & { result: Record<string, unknown> } }>();
   const send = useMutation({ mutationFn: (value: string) => api<{ response: string; actions: ToolAction[] }>('/chat', 'POST', { message: value }), onSuccess: result => {
     setMessage('');
     const paths: Record<string, string> = {
@@ -49,12 +55,13 @@ export function Chat({ user, embedded = false, contextualActions = [] }: { user:
     };
     return Promise.all([
       cache.invalidateQueries({ queryKey: ['chat-history'] }),
+      cache.invalidateQueries({ queryKey: ['chat-pending-actions'] }),
       ...result.actions.filter(item => paths[item.outil] && item.resultat.succes !== false && !item.resultat.erreur)
         .map(item => invalidateActionQueries(cache, paths[item.outil])),
     ]);
   } });
   const pendingActions = prepared.data?.actions ?? [];
-  const busy = send.isPending || action.isPending || confirmAttendance.isPending;
+  const busy = send.isPending || action.isPending || confirmAttendance.isPending || confirmChat.isPending;
   const unavailable = !status.data?.configured;
 
   useEffect(() => {
@@ -109,10 +116,32 @@ export function Chat({ user, embedded = false, contextualActions = [] }: { user:
         {send.data?.actions.length ? <details className="chat-actions">
           <summary>Outils utilisés ({send.data.actions.length})</summary>
           {send.data.actions.map((result, index) => <p key={`${result.outil}-${index}`} className={result.resultat.succes === false || result.resultat.erreur ? 'error' : 'success'}>
-            <strong>{result.outil.replaceAll('_', ' ')}</strong> : {result.resultat.erreur || (result.outil === 'prepare_attendance_action'
+            <strong>{result.outil.replaceAll('_', ' ')}</strong> : {result.resultat.erreur || (result.resultat.confirmation_requise
+              ? 'Action préparée, confirmation requise' : result.outil === 'prepare_attendance_action'
               ? 'Action préparée, confirmation requise' : result.resultat.message || 'Résultat reçu')}
           </p>)}
         </details> : null}
+        {!!chatActions.data?.actions.length && <section className="attendance-ai-actions" aria-label="Actions RH à confirmer">
+          <h2>Actions RH à confirmer</h2>
+          <p>Vérifiez chaque action avant de la confirmer. Elle expire après dix minutes.</p>
+          {chatActions.data.actions.map(item => <article className="attendance-ai-action" key={item.id}>
+            <h3>{item.operation.replaceAll('_', ' ')}</h3>
+            <p>Expire le {displayTime(item.expires_at)}</p>
+            <dl>{Object.entries(item.arguments).map(([key, value]) => <div key={key}>
+              <dt>{key}</dt><dd>{typeof value === 'object' ? JSON.stringify(value) : String(value)}</dd>
+            </div>)}</dl>
+            <button type="button" className="primary" disabled={busy} onClick={() => confirmChat.mutate({
+              path: `/chat/actions/${item.id}/confirm`,
+            }, { onSuccess: result => Promise.all([
+              cache.invalidateQueries({ queryKey: ['chat-pending-actions'] }),
+              invalidateActionQueries(cache, ['create_absence', 'approve_absence', 'reject_absence'].includes(result.action.operation) ? '/absences' : '/planning'),
+            ]) })}>Confirmer cette action</button>
+          </article>)}
+        </section>}
+        {confirmChat.data?.action.result && <div className="notice" role="status">
+          <strong>Résultat confirmé par le backend</strong>
+          <pre>{JSON.stringify(confirmChat.data.action.result, null, 2)}</pre>
+        </div>}
         {user.role === 'manager' && !!pendingActions.length && <section className="attendance-ai-actions" aria-label="Actions de pointage à confirmer">
           <h2>Actions de pointage à confirmer</h2>
           <p>Préparées par l'agent. Vérifiez chaque cible et chaque valeur avant exécution.</p>
@@ -144,7 +173,7 @@ export function Chat({ user, embedded = false, contextualActions = [] }: { user:
         <span className="chat-thinking-pill" aria-hidden="true" />
         L’assistant prépare sa réponse…
       </p>}
-      <Feedback error={send.error || action.error || confirmAttendance.error || prepared.error} pending={action.isPending || confirmAttendance.isPending} />
+      <Feedback error={send.error || action.error || confirmAttendance.error || confirmChat.error || prepared.error || chatActions.error} pending={action.isPending || confirmAttendance.isPending || confirmChat.isPending} />
       <form className="chat-composer" onSubmit={event => { event.preventDefault(); submitMessage(); }}>
         <label className="visually-hidden" htmlFor="chat-message">Votre message</label>
         <textarea

@@ -37,6 +37,29 @@ class Dispatcher:
 
 
 class AgentLoop(unittest.TestCase):
+    def test_leave_write_is_prepared_once_without_execution(self):
+        class PreparingDispatcher(Dispatcher):
+            def __init__(self):
+                self.prepared = []
+
+            def prepare_chat_json(self, name, args):
+                self.prepared.append((name, args))
+                return json.dumps({"succes": True, "confirmation_requise": True})
+
+            def execute_json(self, name, args):
+                raise AssertionError("Chat must not execute a leave write")
+
+        args = json.dumps({"employe": "Marie Leroy", "date": "2025-03-20", "type_absence": "Congé payé"})
+        provider = Provider([response(tool_calls=[call("create_absence", args), call("create_absence", args)],
+                                      finish_reason="tool_calls"), response("Confirmez la demande.")])
+        dispatcher = PreparingDispatcher()
+
+        _, actions, _ = chat(provider, dispatcher, [], "Pose un congé")
+
+        self.assertEqual(len(dispatcher.prepared), 1)
+        self.assertEqual(len(actions), 2)
+        self.assertTrue(all(action["resultat"]["confirmation_requise"] for action in actions))
+
     def test_tool_result_reaches_final_answer_and_history(self):
         provider = Provider([response(tool_calls=[call()], finish_reason="tool_calls"), response("Voici vos shifts.")])
         answer, actions, history = chat(provider, Dispatcher(), [], "Mes shifts ?")
