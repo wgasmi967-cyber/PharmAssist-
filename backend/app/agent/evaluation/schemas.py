@@ -26,7 +26,7 @@ class BFCLConfig:
     categories: tuple[str, ...] = DEFAULT_CATEGORIES
     samples_per_category: int = 1
     timeout_seconds: float = 60.0
-    output_dir: Path = Path("evaluation/reports")
+    output_dir: Path = Path(__file__).resolve().parent / "reports"
 
     def validate(self) -> "BFCLConfig":
         provider = self.provider.strip().lower()
@@ -37,7 +37,8 @@ class BFCLConfig:
             raise ValueError("A model ID is required")
         if model != "openrouter/free" and not model.endswith(":free"):
             raise ValueError("BFCL runs require an OpenRouter free model ID")
-        if not self.categories:
+        categories = tuple(dict.fromkeys(c.strip() for c in self.categories if c.strip()))
+        if not categories:
             raise ValueError("At least one BFCL category is required")
         if self.samples_per_category < 0:
             raise ValueError("samples_per_category must be >= 0 (0 means full category)")
@@ -46,7 +47,7 @@ class BFCLConfig:
         return BFCLConfig(
             provider=provider,
             model=model,
-            categories=tuple(dict.fromkeys(c.strip() for c in self.categories if c.strip())),
+            categories=categories,
             samples_per_category=self.samples_per_category,
             timeout_seconds=self.timeout_seconds,
             output_dir=Path(self.output_dir).expanduser().resolve(),

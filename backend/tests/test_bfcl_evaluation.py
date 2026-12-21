@@ -52,7 +52,7 @@ class BFCLReportTests(unittest.TestCase):
             config = BFCLConfig(provider="openrouter", model="vendor/model:free", output_dir=root)
             report = build_report(config, "2025.12.17", alias)
             self.assertEqual(report.metrics["official_accuracy_by_category"]["simple_python"]["accuracy"], 0.5)
-            self.assertEqual(report.metrics["invalid_tool_call_rate"], 0.5)
+            self.assertIsNone(report.metrics["invalid_tool_call_rate"])
             self.assertTrue(report.json_path.exists())
             self.assertTrue(report.csv_path.exists())
 

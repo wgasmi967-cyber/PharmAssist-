@@ -1,5 +1,24 @@
 # BFCL evaluation
 
+Each invocation creates a unique timestamp/UUID directory beneath the output root.
+It contains `manifest.json` (selected IDs, dataset file hashes, configuration,
+application commit and dirty status), `requests.jsonl` (returned model identities,
+latency, usage and structured errors), official BFCL artifacts, and JSON/CSV reports.
+The Python API and CLI both default to this package's `reports/` directory.
+
+`invalid_tool_call_rate` measures invalid JSON, non-object arguments, unknown
+functions, or arguments failing the JSON schema actually sent to the provider,
+divided by all observed native calls. It is null when no calls were observed or
+schemas could not all be checked. It does not measure task correctness.
+
+Accuracy values in the report use fractions from 0 to 1. `coverage` distinguishes
+`sample_subset`, `selected_categories`, and `full_benchmark`. BFCL's own aggregate
+is retained as `bfcl_aggregate_accuracy`; missing categories contribute zero.
+`official_overall_accuracy` is populated only with full scoring-category coverage.
+Use a fixed `:free` model for comparisons: `openrouter/free` can change models,
+and returned model IDs are recorded without claiming immutable model versions.
+Runs remain sequential CLI jobs because compatibility shims affect process globals.
+
 PharmAssist uses the official `bfcl-eval==2025.12.17` package as an optional evaluation dependency. BFCL owns dataset loading, response generation format, category scoring, and official accuracy calculations. PharmAssist only supplies a temporary OpenRouter model registry entry and collects telemetry.
 
 Install the optional dependency in the backend environment:
