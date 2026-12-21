@@ -15,3 +15,5 @@
 *.log
 .DS_Store
 .superpowers/
+/backend/app/agent/evaluation/reports/*
+!/backend/app/agent/evaluation/reports/.gitkeep
